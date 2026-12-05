@@ -2,6 +2,26 @@
 
 Copy and adapt. Always re-read live script via `report_get` before overwrite.
 
+## Dashboard / Widget Accent chrome
+
+| Piece | Behavior |
+| --- | --- |
+| Widget color (`Accent`) | Tile background (+ pattern). Independent of contrast. |
+| **Use contrast colors** | Popover when Accent is set. Default **true** Summary card / Data table; **false** Chart / Card. |
+| Host when contrast on | `[chartColors]` → `li.applyChartChromeColors` after Script (legend/axis/split/text/title/graphic). Class `accent-contrast` for UI chrome. |
+
+ChartScript must stay readable whether contrast is on or off:
+
+```js
+var textFill = (this.chartColors && this.chartColors.text)
+	|| ((li && li.chartTextColor) ? li.chartTextColor() : '');
+```
+
+- Do not set opaque `option.backgroundColor`.
+- Branch compact layout with `this.viewMode === 'mini'` (and optionally `'dashboard'`).
+- Series / status `itemStyle.color` stay from `SYS_Status` — host does not override those.
+- **Tooltip glass is default on FE** (`li.chartTooltipGlass` / host `applyChartTooltipGlass` after Script). Do **not** set solid or `transparent` tip `backgroundColor`. Custom tip only needs `trigger` / `formatter`. With **Use contrast colors** on a colored widget, tip stays highly translucent (contrast text @ ~0.18) so accent bleeds through and contrast text matches — do **not** force opaque theme-white tip. Without contrast, tip uses theme surface glass + theme text. Border = soft glass rim (white + hint of `--ion-color-primary` + light inset), not split-line color. Optional: `Object.assign(option.tooltip || {}, li.chartTooltipGlass(this.chartColors))`.
+
 ## Pie + status color + translate + center total + mini
 
 Parent status code: `ShipmentStatus` or `SalesOrder`.
@@ -28,7 +48,8 @@ function finishPie() {
 		if (!s.data || !Array.isArray(s.data)) return;
 		s.data.forEach(function (d) { total += +d.value || 0; });
 	});
-	var dark = (li && li.chartTextColor) ? li.chartTextColor() : '';
+	var textFill = (this.chartColors && this.chartColors.text)
+		|| ((li && li.chartTextColor) ? li.chartTextColor() : '');
 	option.title = undefined;
 	option.graphic = [{
 		type: 'text',
@@ -41,7 +62,7 @@ function finishPie() {
 			textVerticalAlign: 'middle',
 			fontSize: isMini ? 16 : 28,
 			fontWeight: 'bold',
-			fill: dark
+			fill: textFill
 		}
 	}];
 	if (isMini) {

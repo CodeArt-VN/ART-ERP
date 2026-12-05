@@ -1,0 +1,26 @@
+---
+description: How FE wires GenCode CRUD vs CustomAPI — read before touching APIList, global-variable, providers, or new ERP HTTP.
+alwaysApply: true
+---
+
+# FE GenCode vs CustomAPI
+
+Before any `APIList`, `global-variable.ts`, provider, or new ERP HTTP call: grep `ART-ERP-FE/src/app/services/static/api-list.ts` for the resource key.
+
+## Decision
+
+| Situation | Do this |
+| --- | --- |
+| Key exists in `api-list.ts` (GenCode) | Use `{Name}Provider` for CRUD |
+| CustomAPI action on that same resource | `APIList.{Name}.action = { method, url }` in `global-variable.ts` only — property on the **existing** key |
+| Page/module already calls `ApiSetting.apiDomain('…/Action')` for that action | Leave it; do **not** also add the same action to `global-variable.ts` |
+| Key **missing** from `api-list.ts` | Stop. Ask to put the table in EDMX and run GenCode. Until then call CustomAPI with `ApiSetting.apiDomain` or a small helper under `services/` / `pages/` — never invent an `APIList` entity |
+
+## Must not
+
+- Do not edit `api-list.ts`, `services.service.ts`, or `model-list-interface.ts` (GenCode).
+- Do not write `APIList.NewKey = { getList, postItem, … }` (fake GenCode CRUD).
+- Do not invent a local `CLAUSE_API` / fake provider object that mirrors GenCode shape for a table not in `api-list.ts`.
+- Do not paste a second CRUD stack beside GenCode.
+
+BE new table / CustomAPI: skill `new-be-custom-api`. FE screens: skill `new-fe-crud-page`.

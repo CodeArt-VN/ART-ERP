@@ -1,6 +1,10 @@
 ---
 name: new-fe-crud-page
-description: Creates an ART-ERP-FE list and detail page by copying the flat NgModule template, wiring routes, PageBase, and the generated provider. Use when adding or changing an ERP screen, CRUD page, list, detail, route, datatable, or SYS_Form in ART-ERP-FE.
+description: >-
+  Creates an ART-ERP-FE list and detail page by copying the flat NgModule template,
+  wiring routes, PageBase, and the generated provider. Use when adding or changing
+  an ERP screen, CRUD page, list, detail, route, datatable, SYS_Form, Contract,
+  clause, APIList, global-variable, CustomAPI FE wiring, or a missing provider in ART-ERP-FE.
 ---
 
 # New FE CRUD page
@@ -92,15 +96,19 @@ When a detail owns child records (stages, tasks, rules), keep the routed detail 
 
 `tbl_{Module}_{Resource}` → provider `{Module}_{Resource}Provider`, interface `{Module}_{Resource}`, URL `{Module}/{Resource}`. Example: `tbl_WMS_Zone` → `WMS_Zone` / `WMS/Zone`.
 
+**Before wiring any HTTP:** grep `api-list.ts` for `{Module}_{Resource}`. Missing key → stop and ask for EDMX + GenCode (skill `new-be-custom-api`). Do not invent `APIList` CRUD or a local fake provider (`CLAUSE_API`).
+
 Use `read`, `getAnItem`, `save`, `delete`, `disable`, `import`, `export` on `pageProvider`. Do not add a second provider file that re-exports the same class.
 
 | Need | Where |
 | --- | --- |
-| CRUD for a table already in EDMX | Generated provider. If the class is missing, ask to rebuild GenCode. Do not paste a new `APIList` entity. |
-| Extra action on the same resource | `APIList.{Name}.approve = { method, url }` in `global-variable.ts` |
+| CRUD; key already in `api-list.ts` | Generated `{Name}Provider` |
+| Key missing from `api-list.ts` | Ask GenCode. Interim only: `ApiSetting.apiDomain('Module/Resource/…')` or helper under `services/` / `pages/` — never `APIList.NewKey = { getList, postItem, … }` |
+| Extra CustomAPI on a GenCode resource | `APIList.{Name}.approve = { method, url }` in `global-variable.ts` (property on **existing** key only) |
+| Same action already called via `ApiSetting.apiDomain` on that page/module | Do not also add it to `global-variable.ts` (e.g. SALE Quotation Submit/Approve) |
 | Cache / local search fields | `search-config.ts` via `SearchConfig.getSearchFields('WMS_Zone')` |
 
-Do not edit `api-list.ts`, `services.service.ts`, or `model-list-interface.ts`.
+Do not edit `api-list.ts`, `services.service.ts`, or `model-list-interface.ts`. Project rule: `fe-gencode-api`.
 
 ## i18n and tests
 
@@ -131,3 +139,4 @@ cd ART-ERP-FE && npx ng test --include=src/app/path/to/file.spec.ts --browsers=C
 - [ ] Translate keys reused or added in both locale files
 - [ ] Spec added and the test command run
 - [ ] Did not edit `page-base.ts` or GenCode outputs
+- [ ] UX done-gate passed (rule `fe-ux-done-gate`, skill `fe-pm-ui-acceptance`) — especially Quill `Group`+`SubGroup` tokens, no seed remark in title, no textarea for HTML document body

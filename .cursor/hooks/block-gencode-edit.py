@@ -59,11 +59,13 @@ def deny(path):
                     "DENIED by project hook .cursor/hooks/block-gencode-edit.py. "
                     "Do not retry and do not use the shell to write this file. "
                     "%s is GenCode output and will be overwritten. "
-                    "Extra FE endpoints go on the existing APIList key in "
-                    "ART-ERP-FE/src/app/services/static/global-variable.ts, "
-                    "or in a new file under services/ or pages/. "
-                    "BE CRUD changes go in CustomBusiness partial hooks or CustomAPI, "
-                    "not tbl_*.cs, Model.Context.cs, or APIControllers.cs."
+                    "Follow rule fe-gencode-api: CustomAPI extras are a PROPERTY on a key "
+                    "that already exists in api-list.ts "
+                    "(APIList.CRM_Contract.sign = … in global-variable.ts). "
+                    "If the key is missing, GenCode first, or call ApiSetting.apiDomain / "
+                    "a helper under services/ or pages/ — never APIList.NewKey = { getList… }. "
+                    "BE: CustomBusiness hooks or CustomAPI, not tbl_*.cs / Model.Context.cs / "
+                    "APIControllers.cs."
                 )
                 % shown,
             }

@@ -1,36 +1,69 @@
 ---
-description: Start and keep one local BE (port 54009) and one FE (port 8100). Do not build .NET on macOS or start a second process.
+description: Load .env/worktree.env → CURRENT_ENV file for BE/FE ports, VM IPs, Parallels share. Never hardcode ports/paths per worktree.
 alwaysApply: true
 ---
 
-# Run local ART-ERP
+# Run local ART-ERP (worktree env)
 
 BE is `ART-DMS` (ASP.NET Web API 2). FE is `ART-ERP-FE` (Ionic + Angular). `ART-ERP-BE/` is not the API.
 
-One-time VM setup (urlacl, `applicationhost.config`, VS 18): `ART-DMS/README.md` section "Build and run".
+## Resolve env (required before any start / health-check)
+
+Worktree may have several files under `.env/` (`adora.env`, `adora-dev.env`, …). Active one is selected by `.env/worktree.env`:
+
+```bash
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+```
+
+Use these variables (do **not** hardcode another worktree’s ports/IPs/share):
+
+| Var | Role |
+|---|---|
+| `WORKTREE_NAME` | Label for this checkout |
+| `BE_PORT` / `FE_PORT` | Local API / Ionic ports |
+| `VM_NAME` | Parallels VM name |
+| `VM_IP_SHARE` | Parallels shared-network IP |
+| `VM_IP_BRIDGE` | Bridged LAN IP (default Mac health-check / login) |
+| `PARALLELS_SHARE` / `PARALLELS_SHARE_UNC` | Mac folder share name / UNC for IIS |
+
+Derived URLs:
+
+- BE (bridge): `http://${VM_IP_BRIDGE}:${BE_PORT}/`
+- BE (share): `http://${VM_IP_SHARE}:${BE_PORT}/`
+- FE (Mac): `http://localhost:${FE_PORT}/`
+
+One-time VM setup (urlacl, `applicationhost.config`, VS 18): `ART-DMS/README.md` section "Build and run". IIS Express binding must match `BE_PORT`.
 
 ## Must
 
-- Run from the Mac host. The repo stays under `$HOME`.
-- Check the port before starting. If it already responds, leave that process alone.
-- BE runs in Parallels VM **Win11** (bridged). From the Mac, health-check and login use **`http://192.168.1.99:54009/`** — not `localhost:54009` (Mac localhost is not the VM).
-- BE: `cd ART-DMS && ./scripts/run-dms.sh` (port **54009** in the VM). Build only: `./scripts/build-dms.sh`. Start without rebuild: `NO_BUILD=1 ./scripts/run-dms.sh`.
-- FE: `cd ART-ERP-FE && ionic serve` (port **8100** on the Mac). `npm install` only when `node_modules` is missing or `package.json` changed.
+- Run from the Mac host. Repo under `$HOME`; VM sees it via `PARALLELS_SHARE_UNC` (e.g. `\\Mac\ART-ERP-adora`).
+- Load env first. Check `BE_PORT` / `FE_PORT` before starting; if already responding, leave that process alone.
+- BE health-check and login: **`http://${VM_IP_BRIDGE}:${BE_PORT}/`** — not `localhost:${BE_PORT}` (Mac localhost is not the VM).
+- BE: `cd ART-DMS && ./scripts/run-dms.sh` (bind `BE_PORT` in the VM). Build only: `./scripts/build-dms.sh` (prefer `PARALLELS_SHARE_UNC\...` if `~/.cursor` share fails). Start without rebuild: `NO_BUILD=1 ./scripts/run-dms.sh`.
+- FE: `cd ART-ERP-FE && ionic serve --port "$FE_PORT"`. `npm install` only when `node_modules` is missing or `package.json` changed.
 - After BE edits that must be live: `./scripts/build-dms.sh`, then `NO_BUILD=1 ./scripts/run-dms.sh` only if the API was stopped.
-- Login against **Local server** `http://192.168.1.99:54009/`. Do not edit `ART-ERP-FE/src/environments/environment.ts` just to start the apps.
+- Login against **Local server** at bridge (or share) entry already in `environment.ts`. Do not edit `environment.ts` just to start the apps.
+- Switch env by editing `CURRENT_ENV` in `.env/worktree.env` (e.g. `adora.env` → `adora-dev.env`). Do not paste ports into guides.
 
 ## Must not
 
-- Do not run MSBuild, `dotnet`, or IIS Express on macOS. Build and the site run in Parallels VM **Win11**.
-- Do not treat Mac `http://localhost:54009/` as BE up/down. That URL does not reach the bridged VM.
-- Do not call `run-dms.sh` when `http://192.168.1.99:54009/` already responds. That script kills IIS Express.
-- Do not start FE with `npm start`, `ng serve`, or `npm run dev`.
+- Do not hardcode ports, VM IPs, or share names in commands/skills — always read the active env file.
+- Do not run MSBuild, `dotnet`, or IIS Express on macOS. Build and the site run in Parallels VM `$VM_NAME`.
+- Do not treat Mac `http://localhost:${BE_PORT}/` as BE up/down.
+- Do not call `run-dms.sh` when `http://${VM_IP_BRIDGE}:${BE_PORT}/` already responds. That script kills IIS Express.
+- Do not start FE with `npm start`, `ng serve`, or `npm run dev` (unless wrapping `ionic serve --port "$FE_PORT"`).
 - Do not open a second terminal for an app that is already listening.
 - Do not ask the user to click Run in Visual Studio when these scripts succeed.
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://192.168.1.99:54009/
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://localhost:8100/
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a; source "$ENV_FILE"; set +a
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "http://${VM_IP_BRIDGE}:${BE_PORT}/"
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "http://localhost:${FE_PORT}/"
 ```
 
-Any HTTP status on `192.168.1.99:54009` means BE is up. `200` on Mac `8100` means FE is up.
+Any HTTP status on `${VM_IP_BRIDGE}:${BE_PORT}` means BE is up. `200` on Mac `${FE_PORT}` means FE is up.
