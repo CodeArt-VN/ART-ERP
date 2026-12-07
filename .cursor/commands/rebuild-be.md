@@ -1,30 +1,18 @@
 ---
 name: rebuild-be
-description: Build ART-DMS then start IIS Express only if VM 192.168.1.99:54009 is down
+description: Build ART-DMS; start IIS only if be-health.sh finds no reachable live VM URL
 ---
 
 # Rebuild BE
 
-1. Build (always):
+## 0. Load env
 
 ```bash
-cd ART-DMS
-./scripts/build-dms.sh
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a; source "$ENV_FILE"; set +a
 ```
 
-2. Check the API from the Mac (bridged VM — not localhost):
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://192.168.1.99:54009/
-```
-
-3. Any HTTP status → API still up. Report build done; do **not** call `run-dms.sh` (it kills IIS Express). Do not `taskkill` unless the user asked to restart.
-
-4. No response after build → start without rebuilding again:
-
-```bash
-cd ART-DMS
-NO_BUILD=1 ./scripts/run-dms.sh
-```
-
-5. Report `http://192.168.1.99:54009/`.
+1. `cd ART-DMS && ./scripts/build-dms.sh`
+2. `./scripts/be-health.sh` — exit 0 → stop (do not `run-dms.sh`)
+3. Exit 1 → `NO_BUILD=1 ./scripts/run-dms.sh`
+4. Report Mac URL from `be-health.sh` / run-dms and `$ENV_FILE`

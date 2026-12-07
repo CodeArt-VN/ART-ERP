@@ -57,7 +57,7 @@ Edit/preview block (most detail pages):
 </div>
 ```
 
-With insert-token sidebar (`dataSource` items: `Code`, `Name`, optional `Group` / `SubGroup` / `Icon` / `Color`):
+With insert-token sidebar (`dataSource` items: **`Code`, `Name`, `Group`, `SubGroup` required**; optional `Icon` / `Color`):
 
 ```html
 <app-input-control
@@ -72,6 +72,8 @@ With insert-token sidebar (`dataSource` items: `Code`, `Name`, optional `Group` 
 	(change)="onTemplateChange($event)"
 ></app-input-control>
 ```
+
+**Critical:** `quill-editor.renderGroups` only mounts leaf tokens under a `SubGroup`. Rows with only `Code`/`Name` (no `Group`+`SubGroup`) leave the left fab as an empty search panel — do not ship that. Mirror HRM `UDFList` shape.
 
 Clicking a leaf token inserts `[Code]` at the caret.
 

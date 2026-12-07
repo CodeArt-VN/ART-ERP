@@ -1,16 +1,23 @@
 ---
 name: start-fe
-description: Start ART-ERP-FE with ionic serve on port 8100 (skip if already up)
+description: Start ART-ERP-FE with ionic serve using FE_PORT from .env/worktree.env → CURRENT_ENV (skip if already up)
 ---
 
 # Start FE
 
-FE runs on the Mac (port **8100**).
+## 0. Load env
+
+```bash
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a; source "$ENV_FILE"; set +a
+```
+
+FE runs on the Mac (port `$FE_PORT`).
 
 1. Check if the app is already up:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://localhost:8100/
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$FE_HEALTH_URL"
 ```
 
 2. `200` → already running. Report that and stop. Do not start a second `ionic serve`.
@@ -20,9 +27,9 @@ curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://localhost:8100/
 ```bash
 cd ART-ERP-FE
 npm install     # only when node_modules is missing or package.json changed
-ionic serve
+ionic serve --port "$FE_PORT"
 ```
 
-4. Run `ionic serve` in one background terminal. Wait until it is listening. Report `http://localhost:8100/`.
+4. Run in one background terminal. Wait until it is listening. Report `$FE_HEALTH_URL` and `$ENV_FILE`.
 
 Do not use `npm start`, `ng serve`, or `npm run dev`. Do not edit `src/environments/environment.ts` just to start.

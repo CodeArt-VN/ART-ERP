@@ -50,6 +50,7 @@ Copy these names. Comparison data is spelled `comparitionData`.
 | `dataIntervalProperty` | `@Input` | — | Time/bucket property for `auto`. |
 | `dataIntervalType` | `@Input` | — | Interval type for `auto`. |
 | `chartScript` | `@Input` | — | Optional JS string run after the base option is built (`eval` with syntax + blacklist checks). Mutates `option` in place via the script. |
+| `chartColors` | `@Input` | `null` | Optional chrome palette `{ text, axis, split, background }`. After Script, `lib.applyChartChromeColors` paints legend/axis/split/text/title/graphic/bg. Then host runs `lib.applyChartTooltipGlass`: with contrast → translucent tip (text@0.18) so widget accent bleeds through; without → theme surface glass. Dashboard passes colors only when tile **Use contrast colors** is on. ChartScript: `this.chartColors` / `li.chartTooltipGlass(this.chartColors)`. Does **not** rewrite series itemStyle. |
 | `data` | `@Input` | `[]` | Series rows for `auto` (`getChartOption` only when `data.length`). |
 | `comparitionData` | `@Input` | `[]` | Comparison rows for `auto`. |
 | `chartClick` | `@Output` | — | ECharts `click` payload. |
@@ -64,7 +65,7 @@ Copy these names. Comparison data is spelled `comparitionData`.
 | `fixed` | `mergeDefaultChartOption(chartOption, viewMode)`. |
 | `manual` | Use `chartOption` as-is (direct page callers). |
 
-Then, if `chartScript` is set, `calcChartOption` runs. Finally `chart.setOption(finalChartOption, true)`.
+Then, if `chartScript` is set, `calcChartOption` runs. If `chartColors` is set, `lib.applyChartChromeColors` runs next. Finally `chart.setOption(finalChartOption, true)`. Theme change (`EVENT_TYPE.APP.CHANGE_THEME`) also re-runs `updateChart`.
 
 ## Prefer wrapper: report-chart
 

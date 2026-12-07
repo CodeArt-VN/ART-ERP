@@ -5,11 +5,24 @@ Workspace root. Two apps to run locally:
 | App | Folder | What it is |
 | --- | --- | --- |
 | **BE** | [`ART-DMS`](ART-DMS/) | ASP.NET Web API 2 (.NET Framework 4.7.2). Solution `DMS-Server.sln`. |
-| **FE** | [`ART-ERP-FE`](ART-ERP-FE/) | Ionic + Angular 20. Start with `ionic serve`. |
+| **FE** | [`ART-ERP-FE`](ART-ERP-FE/) | Ionic + Angular 20. Start with `ionic serve --port "$FE_PORT"`. |
 
 `ART-ERP-BE/` is not the API. Do not look for a .NET project there and do not try to `dotnet run` it.
 
+**Worktree env:** [`.env/worktree.env`](.env/worktree.env) selects the active file (`CURRENT_ENV=adora.env`, `adora-dev.env`, …). Ports, Parallels share, and deploy creds live there. **VM IPs are not stored in env** — [`ART-DMS/scripts/be-health.sh`](ART-DMS/scripts/be-health.sh) discovers them from the running VM. Rule: [`.cursor/rules/run-local.mdc`](.cursor/rules/run-local.mdc).
+
 Agent constraints: [`.cursor/rules/`](.cursor/rules/). Workflows: [`.cursor/skills/`](.cursor/skills/). App notes: [`ART-DMS/README.md`](ART-DMS/README.md), [`ART-ERP-FE/README.md`](ART-ERP-FE/README.md).
+
+---
+
+## Resolve env
+
+```bash
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a; source "$ENV_FILE"; set +a
+```
+
+Use `$BE_PORT`, `$FE_PORT`, `$VM_NAME`, `$FE_HEALTH_URL`, `$PARALLELS_SHARE_UNC`.
 
 ---
 
@@ -17,42 +30,39 @@ Agent constraints: [`.cursor/rules/`](.cursor/rules/). Workflows: [`.cursor/skil
 
 **Must**
 
-- Run commands from the Mac host. Repo must stay under `$HOME` (Parallels share `\\Mac\Home\...`).
-- Before starting either app, check whether it is already listening. If it is, leave that process alone.
-- Start BE only with [`ART-DMS/scripts/run-dms.sh`](ART-DMS/scripts/run-dms.sh). Start FE only with `ionic serve` in `ART-ERP-FE`.
-- One BE process (port **54009**) and one FE process (port **8100**). Do not open a second terminal for the same app.
+- Run commands from the Mac host. Repo under `$HOME`; VM sees it via `$PARALLELS_SHARE_UNC`.
+- Load env first. Probe BE with `be-health.sh`; check FE with `$FE_HEALTH_URL`. If up, leave that process alone.
+- Start BE only with [`ART-DMS/scripts/run-dms.sh`](ART-DMS/scripts/run-dms.sh). Start FE with `ionic serve --port "$FE_PORT"`.
+- One BE process (`$BE_PORT`) and one FE process (`$FE_PORT`).
 
 **Must not**
 
-- Do not run MSBuild, `dotnet`, or IIS Express on macOS. Build and the site run inside the Parallels VM **`Win11`**.
-- Do not call `run-dms.sh` when `http://192.168.1.99:54009/` already responds. That script kills IIS Express and starts it again.
-- Do not health-check BE via Mac `http://localhost:54009/` — the VM is bridged; use `192.168.1.99`.
-- Do not start FE with `npm start`, `ng serve`, or `npm run dev`. The command is `ionic serve`.
-- Do not edit `ART-ERP-FE/src/environments/environment.ts` just to start the apps.
-- Do not ask the user to click Run in Visual Studio or to start the servers themselves when these scripts succeed.
+- Do not hardcode ports / VM IPs / share names.
+- Do not run MSBuild, `dotnet`, or IIS Express on macOS.
+- Do not call `run-dms.sh` when `be-health.sh` succeeds (it kills IIS Express).
+- Do not health-check BE via Mac `localhost:${BE_PORT}` — use `be-health.sh`.
+- Do not start FE with `npm start`, `ng serve`, or `npm run dev`.
+- Do not edit `environment.ts` just to start the apps.
+- Do not ask the user to click Run in Visual Studio when these scripts succeed.
 
 ---
 
 ## 1. Backend — `ART-DMS`
 
-API from the Mac: `http://192.168.1.99:54009/` (`api/v1/...`). IIS Express listens on port **54009** inside Parallels VM **`Win11`** (bridged). Mac `localhost:54009` does **not** reach it.
+IIS Express listens on `$BE_PORT` inside Parallels VM `$VM_NAME`. Mac URL = live guest IPv4 (shared and/or bridged) from `be-health.sh`.
 
 ### Already up?
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://192.168.1.99:54009/
+cd ART-DMS && ./scripts/be-health.sh
 ```
 
-Any HTTP status (including 401/403/404) means IIS Express is up. Skip start.
-
-No response → start:
+Exit 0 (any HTTP status) → skip start. Exit 1 → start:
 
 ```bash
 cd ART-DMS
 ./scripts/run-dms.sh
 ```
-
-The script starts VM `Win11` if needed, builds Debug, then starts IIS Express. It blocks until the port listens, then exits. The site keeps running in the VM.
 
 | Need | Command |
 | --- | --- |
@@ -60,65 +70,52 @@ The script starts VM `Win11` if needed, builds Debug, then starts IIS Express. I
 | Start without rebuild | `cd ART-DMS && NO_BUILD=1 ./scripts/run-dms.sh` |
 | Release build | `cd ART-DMS && ./scripts/build-dms.sh Release` |
 
-After BE code changes that must be live: `./scripts/build-dms.sh`, then `NO_BUILD=1 ./scripts/run-dms.sh` only if the API was stopped or you need a fresh IIS Express. One run at a time — the script `taskkill`s `iisexpress.exe`.
-
 Stop:
 
 ```bash
-prlctl exec Win11 cmd /c "taskkill /F /IM iisexpress.exe /T"
+prlctl exec "$VM_NAME" cmd /c "taskkill /F /IM iisexpress.exe /T"
 ```
 
-One-time VM setup (urlacl, `applicationhost.config`, VS 18) is in [`ART-DMS/README.md`](ART-DMS/README.md#build-and-run-parallels-desktop). If `run-dms.sh` fails on a missing `applicationhost.config` or port permission, follow that section. Do not invent another host or port.
+One-time VM setup: [`ART-DMS/README.md`](ART-DMS/README.md#build-and-run-parallels-desktop).
 
 ---
 
 ## 2. Frontend — `ART-ERP-FE`
 
-App: `http://localhost:8100/` (hash router, so routes are `http://localhost:8100/#/...`).
-
-### Already up?
+App: `$FE_HEALTH_URL`.
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://localhost:8100/
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$FE_HEALTH_URL"
 ```
 
-`200` → already running. Do not start another `ionic serve`.
-
-Otherwise, from `ART-ERP-FE`:
+`200` → already running. Otherwise:
 
 ```bash
 cd ART-ERP-FE
-npm install     # only when node_modules is missing or package.json changed
-ionic serve
+npm install     # only when needed
+ionic serve --port "$FE_PORT"
 ```
 
-`ionic serve` stays in the foreground. Run it in one background terminal and wait until the log says the dev server is listening. Do not start a second `ionic serve` while port 8100 is taken.
-
-Node.js **20+** (Angular 20). Stop by ending that one `ionic serve` process.
-
-Login talks to `environment.appDomain` (`http://192.168.1.99:54009/` in dev). On the login screen pick **Local server** with that same URL. Do not retarget `appDomain` unless the user asked.
+Login: pick **Local server** matching the live IP from `be-health.sh`.
 
 ---
 
 ## Order
 
-1. BE: confirm `http://192.168.1.99:54009/`, or `./scripts/run-dms.sh`.
-2. FE: confirm `:8100`, or `npm install` (if needed) then `ionic serve`.
-3. Open `http://localhost:8100/`, choose **Local server** (`http://192.168.1.99:54009/`).
-
-Rebuild BE after API changes (`build-dms.sh`). FE `ionic serve` recompiles on save; do not restart it for a normal edit.
+1. Load env.
+2. BE: `./scripts/be-health.sh`, or `./scripts/run-dms.sh`.
+3. FE: `$FE_HEALTH_URL`, or `ionic serve --port "$FE_PORT"`.
+4. Open FE; choose **Local server**.
 
 ---
 
-## Slash commands (Customize → Commands)
-
-Project prompts in [`.cursor/commands/`](.cursor/commands/). Details stay in [`.cursor/rules/run-local.mdc`](.cursor/rules/run-local.mdc).
+## Slash commands
 
 | Command | What it does |
 | --- | --- |
-| `/start-be` | Start API if `192.168.1.99:54009` is down |
-| `/start-fe` | `ionic serve` on Mac `:8100` if down |
-| `/start-local` | BE then FE; skip whichever is already up |
-| `/build-dms` | Debug build only (no IIS restart) |
-| `/rebuild-be` | Build; start with `NO_BUILD=1` only if VM API is down |
-| `/stop-be` | Kill IIS Express in VM `Win11` |
+| `/start-be` | Start API if `be-health.sh` fails |
+| `/start-fe` | `ionic serve --port "$FE_PORT"` if down |
+| `/start-local` | BE then FE; skip whichever is up |
+| `/build-dms` | Debug build only |
+| `/rebuild-be` | Build; `NO_BUILD=1 run-dms` only if BE down |
+| `/stop-be` | Kill IIS Express in `$VM_NAME` |

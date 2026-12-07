@@ -1,25 +1,32 @@
 ---
 name: start-be
-description: Start ART-DMS API on VM 192.168.1.99:54009 (skip if already up)
+description: Start ART-DMS API using env; probe BE via be-health.sh (live VM IPs from prlctl)
 ---
 
 # Start BE
 
-BE runs in Parallels VM **Win11** (bridged). From the Mac, do **not** curl `localhost:54009`.
-
-1. Check if the API is already up:
+## 0. Load env
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://192.168.1.99:54009/
+ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
+set -a; source "$ENV_FILE"; set +a
 ```
 
-2. Any HTTP status (including 401/403/404) means IIS Express is up. Report that and stop. Do **not** call `run-dms.sh` (it kills IIS Express).
+BE runs in Parallels VM `$VM_NAME`. Port `$BE_PORT`. Do **not** curl Mac `localhost:${BE_PORT}`. Do **not** hardcode VM IPs.
 
-3. No response → start from the Mac host:
+1. Probe from the Mac (live IPv4 from `prlctl` + guest `ipconfig`):
+
+```bash
+cd ART-DMS && ./scripts/be-health.sh
+```
+
+2. Exit 0 → IIS Express is up. Report the printed URL and stop. Do **not** call `run-dms.sh`.
+
+3. Exit 1 → start:
 
 ```bash
 cd ART-DMS
 ./scripts/run-dms.sh
 ```
 
-4. When done, report `http://192.168.1.99:54009/`. Do not run MSBuild/`dotnet`/IIS Express on macOS. Do not ask the user to click Run in Visual Studio.
+4. Report the Mac URL from `be-health.sh` / `run-dms.sh` and `$ENV_FILE`.

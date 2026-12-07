@@ -1,0 +1,33 @@
+---
+description: FE screens are not "done" until UX acceptance (editor/template/list) passes a CTO-demo bar
+alwaysApply: true
+---
+
+# FE UX done-gate (PM / BA / Dev)
+
+Wiring a control ≠ shipping a product screen. Do not report a FE form/page as done until the checklist below passes.
+
+## Never call done when
+
+- Rich text is a bare `textarea` for a document/template body (must use Quill `type: 'editor'`).
+- Quill token sidebar shows search + empty white space (tokens missing `Group` + `SubGroup`).
+- Placeholder/label is English on a Vietnamese locale screen without i18n key.
+- Internal seed text appears in UI (`Wave C seed`, `TODO`, wave codes as subtitle).
+- Primary job of the screen (write content / manage rows) is visually cramped or dead space dominates.
+- GenCode linkage fields meant for system flows (e.g. `RefContractID` for amendment) are exposed as free-edit picks on create forms.
+
+## Editor / template pages
+
+1. Read skill `fe-quill-editor` before wiring.
+2. Token `dataSource`: every leaf has `Code`, `Name`, `Group`, `SubGroup`.
+3. Composition: preview/edit + Save sit with the editor; canvas is the dominant region.
+4. Page title remark: filter seed/internal remarks; use `SYS_Form.Remark` / public copy.
+
+## PM gate before telling the user "xong"
+
+- [ ] Open the real URL at desktop width and look for 5 seconds as a buyer CTO.
+- [ ] Empty states are intentional and labeled, not broken layout.
+- [ ] Locale strings look finished in vi-VN.
+- [ ] Unit/smoke for pure helpers; build compiles.
+
+If any box fails, status is **in progress**, not done.

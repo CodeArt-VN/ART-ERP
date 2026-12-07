@@ -86,6 +86,17 @@ Data path: `ngOnInit` subscribes to `rpt.regReportTrackingData(this._reportId)`,
 
 Dashboard popover can switch `_gridItem.Config.Type` between `'Chart'` and `'Summary card'`. Chart mode shows `app-e-chart`; Summary card mode shows selected `app-card-multi-row` rows from `Config.SummaryCards`.
 
+### Widget Accent + Use contrast colors
+
+| Binding / class | When |
+| --- | --- |
+| `accent-glass` + `--widget-accent*` | Dashboard + `Config.Accent.Color` (bg / pattern always) |
+| Popover **Use contrast colors** | Same — toggle writes `Config.UseContrastColors` |
+| `accent-contrast` | `useContrastColors` getter true → title / Summary / Card KPI chrome |
+| `[chartColors]="dashboardChartColors"` | Contrast on → `--ion-color-{token}-contrast` (+ alpha axis/split), `background: 'transparent'` on Chart + Card visual `app-e-chart` |
+
+Defaults when `UseContrastColors` is null: **true** `Summary card` / `Data table`; **false** `Chart` / `Card`. Seeded on Accent pick / Type change if still null. Creating reports: skill `create-dynamic-report` — ChartScript uses `this.chartColors.text` then `li.chartTextColor()`.
+
 ## Do not
 
 - Invent chart series, option, or script inputs on `app-report-chart`. Those live on the report / `app-e-chart`.
