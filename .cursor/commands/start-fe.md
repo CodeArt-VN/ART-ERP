@@ -17,7 +17,7 @@ FE runs on the Mac (port `$FE_PORT`).
 1. Check if the app is already up:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "http://localhost:${FE_PORT}/"
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$FE_HEALTH_URL"
 ```
 
 2. `200` → already running. Report that and stop. Do not start a second `ionic serve`.
@@ -30,6 +30,6 @@ npm install     # only when node_modules is missing or package.json changed
 ionic serve --port "$FE_PORT"
 ```
 
-4. Run in one background terminal. Wait until it is listening. Report `http://localhost:${FE_PORT}/` and `$ENV_FILE`.
+4. Run in one background terminal. Wait until it is listening. Report `$FE_HEALTH_URL` and `$ENV_FILE`.
 
 Do not use `npm start`, `ng serve`, or `npm run dev`. Do not edit `src/environments/environment.ts` just to start.
