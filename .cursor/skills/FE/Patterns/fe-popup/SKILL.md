@@ -94,13 +94,18 @@ Open with `modalController.create`. Wide forms use `cssClass: 'modal90'`. Do not
 
 ## Sheet popup for a record or a child record
 
-A popup that edits one record (a child of a detail page, a rule, a task) is not full screen. Open it as the sheet that the sale-order3 customer picker and cart use, with the one class `form-1column` (`theme/common.scss`):
+A popup that edits one record (a child of a detail page, a rule, a task) is not full screen. Open it as a **sheet with breakpoints** — same snaps for both widths:
+
+| Class | When |
+| --- | --- |
+| `form-1column` | Default one-column edit / list-in-modal (sale-order3 cart, customer picker). |
+| `form-2columns` | Wider body (two-column form or denser list). **Still a sheet** — always pass the same `breakpoints`. |
 
 ```ts
 const modal = await this.modalController.create({
 	component: MyModalPage,
 	componentProps: { item: { ...row }, pipeline: this.item },
-	cssClass: 'form-1column',
+	cssClass: 'form-1column', // or 'form-2columns' when the body needs the wider chrome
 	breakpoints: [0, 0.25, 0.5, 0.75, 1],
 	initialBreakpoint: 0.75,
 	handleBehavior: 'cycle',
@@ -111,7 +116,8 @@ const { role } = await modal.onWillDismiss();
 if (role === 'saved') await this.reload();
 ```
 
-- One class only. Do not add a per-popup size class. `form-2columns` and `form-full-width` exist for wide forms; use them only when the form needs two columns.
+- Always set `breakpoints: [0, 0.25, 0.5, 0.75, 1]` (and usually `initialBreakpoint: 0.75`, `handleBehavior: 'cycle'`, `expandToScroll: false`) for **both** `form-1column` and `form-2columns`. Do not open `form-2columns` as a fixed centred dialog without breakpoints.
+- One size class only (`form-1column` **or** `form-2columns`). Do not invent a per-popup size class. Use `form-full-width` / `modal90` only when a true non-sheet overlay is required.
 - The popup takes the row through `@Input() item` and calls `modalController.dismiss(null, 'saved')` after a save or delete. The page reloads its list on that role. Skip the `PageBase` route bootstrap: `ngOnInit` patches `formGroup` from `item` and sets `pageConfig.showSpinner = false`.
 - Pass the sibling data the popup needs as inputs (for example every stage and every task of the pipeline) so the popup does not read it again.
 - A popup that edits a child also has a field for its parent (`IDStage`, `IDParent`), so the record can be moved. A moved record goes to the end of the target: `Sort = nextSort(tasksOfStage(...))`. Reject a save with no parent.

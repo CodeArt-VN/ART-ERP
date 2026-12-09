@@ -96,19 +96,19 @@ When a detail owns child records (stages, tasks, rules), keep the routed detail 
 
 `tbl_{Module}_{Resource}` → provider `{Module}_{Resource}Provider`, interface `{Module}_{Resource}`, URL `{Module}/{Resource}`. Example: `tbl_WMS_Zone` → `WMS_Zone` / `WMS/Zone`.
 
-**Before wiring any HTTP:** grep `api-list.ts` for `{Module}_{Resource}`. Missing key → stop and ask for EDMX + GenCode (skill `new-be-custom-api`). Do not invent `APIList` CRUD or a local fake provider (`CLAUSE_API`).
+**Before wiring any HTTP:** confirm `{Module}_{Resource}Provider` exists in `services.service.ts` (GenCode). Missing → stop and ask for EDMX + GenCode (skill `new-be-custom-api`). Do not invent `APIList` CRUD or a local fake provider (`CLAUSE_API`).
 
-Use `read`, `getAnItem`, `save`, `delete`, `disable`, `import`, `export` on `pageProvider`. Do not add a second provider file that re-exports the same class.
+Use `read`, `getAnItem`, `save`, `delete`, `disable`, `import`, `export`, `approve` / `submitForApproval` on `pageProvider` (`makeApiPath` via `exService`). Do not mutate `apiPath` URLs.
 
 | Need | Where |
 | --- | --- |
-| CRUD; key already in `api-list.ts` | Generated `{Name}Provider` |
-| Key missing from `api-list.ts` | Ask GenCode. Interim only: `ApiSetting.apiDomain('Module/Resource/…')` or helper under `services/` / `pages/` — never `APIList.NewKey = { getList, postItem, … }` |
-| Extra CustomAPI on a GenCode resource | `APIList.{Name}.approve = { method, url }` in `global-variable.ts` (property on **existing** key only) |
-| Same action already called via `ApiSetting.apiDomain` on that page/module | Do not also add it to `global-variable.ts` (e.g. SALE Quotation Submit/Approve) |
+| CRUD + approval | Generated `{Name}Provider` (`resourceKey`) |
+| Key missing from GenCode | Ask GenCode. Interim: `pages/<MODULE>/.services/*.service.ts` or relative `connect` — never `APIList.NewKey` |
+| Extra CustomAPI on a GenCode resource | Method on `XXXService extends XXXProvider` in `pages/<MODULE>/.services/` (`runAction`) |
+| Auth / Account | `auth-endpoints.ts` / `special-api.ts` |
 | Cache / local search fields | `search-config.ts` via `SearchConfig.getSearchFields('WMS_Zone')` |
 
-Do not edit `api-list.ts`, `services.service.ts`, or `model-list-interface.ts`. Project rule: `fe-gencode-api`.
+Do not hand-edit GenCode outputs when hook blocks; change `Services.tt` / `api-list.tt` then GenCode apply (or `scripts/rewrite-gencode-providers.mjs`). Project rule: `fe-gencode-api`.
 
 ## i18n and tests
 
