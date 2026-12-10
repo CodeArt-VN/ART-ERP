@@ -1,0 +1,14 @@
+---
+description: Before code, SQL, or starting servers, read art-erp-routing then the one matching skill. Do not implement from memory.
+alwaysApply: true
+---
+
+# Follow one skill
+
+Before writing code, SQL, or starting BE/FE:
+
+1. Read `.cursor/skills/art-erp-routing/SKILL.md`.
+2. Read the **one** skill that row names. Do not code a control, GenCode path, or local start from memory.
+3. Hard constraints in `run-local`, `fe-gencode-api`, `ai-temp-scripts`, and `fe-ux-done-gate` still apply.
+
+One task → one skill. Do not load every component skill.

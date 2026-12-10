@@ -104,11 +104,11 @@ Use `read`, `getAnItem`, `save`, `delete`, `disable`, `import`, `export`, `appro
 | --- | --- |
 | CRUD + approval | Generated `{Name}Provider` (`resourceKey`) |
 | Key missing from GenCode | Ask GenCode. Interim: `pages/<MODULE>/.services/*.service.ts` or relative `connect` — never `APIList.NewKey` |
-| Extra CustomAPI on a GenCode resource | Method on `XXXService extends XXXProvider` in `pages/<MODULE>/.services/` (`runAction`) |
+| Extra CustomAPI on a GenCode resource | Method on `XXXService extends XXXProvider` in `pages/<MODULE>/.services/` (`runAction`) — skill `fe-module-service` |
 | Auth / Account | `auth-endpoints.ts` / `special-api.ts` |
 | Cache / local search fields | `search-config.ts` via `SearchConfig.getSearchFields('WMS_Zone')` |
 
-Do not hand-edit GenCode outputs when hook blocks; change `Services.tt` / `api-list.tt` then GenCode apply (or `scripts/rewrite-gencode-providers.mjs`). Project rule: `fe-gencode-api`.
+Do not hand-edit GenCode outputs when hook blocks; change `Services.tt` / `api-list.tt` then GenCode apply. Project rule: `fe-gencode-api`. Do not leave one-shot rewrite scripts in `scripts/`.
 
 ## i18n and tests
 

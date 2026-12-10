@@ -24,7 +24,7 @@ New list/detail page: skill `new-fe-crud-page`. UI strings: skill `i18n-keys`.
 
 ## Must not
 
-- Do not edit GenCode output: `services/static/services.service.ts`, `services/static/api-list.ts`, `models/model-list-interface.ts`. CustomAPI extras: add a **property** on a key that **already exists** in `api-list.ts` (`APIList.CRM_Contract.sign = …` in `global-variable.ts`). If the key is missing, GenCode first, or call `ApiSetting.apiDomain` / a helper under `services/` or `pages/` — never `APIList.NewKey = { getList, postItem, … }`. See always-applied rule `fe-gencode-api`.
+- Do not edit GenCode output: `services/static/services.service.ts`, `services/static/api-list.ts`, `models/model-list-interface.ts`. CustomAPI methods: skill `fe-module-service`. Do not overlay `APIList` in `global-variable.ts`. Do not invent `APIList.NewKey`. See rule `fe-gencode-api`.
 - Do not rewrite `page-base.ts`, `app.module.ts`, or `share.module.ts`.
 - Do not call `HttpClient` from a page. Do not name the list provider anything other than `pageProvider`.
 - Do not convert an NgModule page to standalone, signals, OnPush, native control flow, or `input()` / `output()`.

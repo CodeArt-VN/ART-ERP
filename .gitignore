@@ -5,3 +5,4 @@ tools/bizfly-sync-preview/
 .env
 tools
 .cursor/mcp.json
+audit.log

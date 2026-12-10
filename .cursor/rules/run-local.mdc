@@ -1,66 +1,11 @@
 ---
-description: Load .env/worktree.env → CURRENT_ENV. BE Mac URL from live VM IPs via be-health.sh (never hardcode VM IP).
+description: Load .env/worktree.env → CURRENT_ENV. BE URL from be-health.sh. Do not hardcode VM IP or restart a live API.
 alwaysApply: true
 ---
 
-# Run local ART-ERP (worktree env)
+# Run local ART-ERP
 
-BE is `ART-DMS` (ASP.NET Web API 2). FE is `ART-ERP-FE` (Ionic + Angular). `ART-ERP-BE/` is not the API.
-
-## Resolve env (required before any start / health-check)
-
-Worktree may have several files under `.env/` (`adora.env`, `adora-dev.env`, …). Active one is selected by `.env/worktree.env`:
-
-```bash
-ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
-```
-
-| Var | Role |
-|---|---|
-| `WORKTREE_NAME` | Label for this checkout |
-| `BE_PORT` / `FE_PORT` | Local API / Ionic ports |
-| `FE_HEALTH_URL` | Mac FE URL (`http://localhost:${FE_PORT}/`) |
-| `VM_NAME` | Parallels VM name (IPs are discovered live) |
-| `PARALLELS_SHARE` / `PARALLELS_SHARE_UNC` | Mac folder share name / UNC for IIS |
-
-Do **not** put VM IPs in env. Shared vs bridged changes; scripts discover IPv4 from the running VM.
-
-## BE health-check
-
-```bash
-cd ART-DMS && ./scripts/be-health.sh
-# → HTTP <code> http://<live-vm-ip>:$BE_PORT/
-# IPs from: `prlctl list -i $VM_NAME` + guest `ipconfig` via `prlctl exec`
-```
-
-Any HTTP status from `be-health.sh` means BE is up — leave it alone (do not call `run-dms.sh`). FE: curl `$FE_HEALTH_URL` (`200` = up).
-
-One-time VM setup (urlacl, `applicationhost.config`, VS 18): `ART-DMS/README.md` section "Build and run". IIS Express binding must match `BE_PORT`.
-
-## Must
-
-- Run from the Mac host. Repo under `$HOME`; VM sees it via `PARALLELS_SHARE_UNC`.
-- Load env first. Probe BE with `be-health.sh`; check FE with `$FE_HEALTH_URL`. If up, leave that process alone.
-- BE login URL: use the URL `be-health.sh` printed. Do not use Mac `localhost:${BE_PORT}`.
-- BE: `cd ART-DMS && ./scripts/run-dms.sh`. Build only: `./scripts/build-dms.sh`. Start without rebuild: `NO_BUILD=1 ./scripts/run-dms.sh`.
-- FE: `cd ART-ERP-FE && ionic serve --port "$FE_PORT"`. `npm install` only when needed.
-- After BE edits that must be live: `./scripts/build-dms.sh`, then `NO_BUILD=1 ./scripts/run-dms.sh` only if the API was stopped.
-- Login against **Local server** matching the reachable live IP in `environment.ts`. Do not edit `environment.ts` just to start.
-- Switch env by editing `CURRENT_ENV` in `.env/worktree.env`.
-
-## Must not
-
-- Do not hardcode VM IPs in env, commands, or skills — always `be-health.sh` / `prlctl`.
-- Do not run MSBuild, `dotnet`, or IIS Express on macOS.
-- Do not treat Mac `http://localhost:${BE_PORT}/` as BE up/down.
-- Do not call `run-dms.sh` when `be-health.sh` succeeds (it kills IIS Express).
-- Do not start FE with `npm start`, `ng serve`, or `npm run dev` (unless wrapping `ionic serve --port "$FE_PORT"`).
-- Do not open a second terminal for an app that is already listening.
-- Do not ask the user to click Run in Visual Studio when these scripts succeed.
+BE is `ART-DMS` (IIS Express in the Parallels VM). FE is `ART-ERP-FE`. `ART-ERP-BE/` is not the API. Slash commands: `start-local`, `start-be`, `start-fe`, `stop-be`, `rebuild-be`, `build-dms`, `build-web`.
 
 ```bash
 ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"
@@ -68,3 +13,19 @@ set -a; source "$ENV_FILE"; set +a
 cd ART-DMS && ./scripts/be-health.sh
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 "$FE_HEALTH_URL"
 ```
+
+Any HTTP status from `be-health.sh` means BE is up — leave it alone.
+
+## Must
+
+- Load env first. BE login URL is the URL `be-health.sh` printed.
+- BE up: do not call `run-dms.sh` (it kills IIS Express). After BE edits that must be live: `./scripts/build-dms.sh`, then `NO_BUILD=1 ./scripts/run-dms.sh` only if the API was stopped.
+- FE: `cd ART-ERP-FE && ionic serve --port "$FE_PORT"`. One listener per app.
+- Switch env by editing `CURRENT_ENV` in `.env/worktree.env`.
+
+## Must not
+
+- Do not hardcode VM IPs. Do not treat Mac `localhost:${BE_PORT}` as BE up/down.
+- Do not run MSBuild, `dotnet`, or IIS Express on macOS.
+- Do not start FE with `npm start`, `ng serve`, or `npm run dev`.
+- Do not edit `environment.ts` just to start. Do not ask the user to click Run in Visual Studio when these scripts succeed.

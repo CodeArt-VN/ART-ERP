@@ -1,33 +1,25 @@
 ---
-description: How FE wires GenCode CRUD vs CustomAPI — read before touching APIList, global-variable, providers, or new ERP HTTP.
+description: FE GenCode CRUD vs CustomAPI. Read before APIList, providers, global-variable, or a new ERP HTTP call.
 alwaysApply: true
 ---
 
 # FE GenCode vs CustomAPI
 
-Before any provider or new ERP HTTP call: confirm the resource key exists via GenCode (`services.service.ts` / EDMX). CRUD + approval live on `{Name}Provider` through `exService` + `makeApiPath(resourceKey)` (`api-path.factory.ts`).
+Before any provider or new ERP HTTP call: confirm the resource key exists in GenCode (`services.service.ts` / EDMX). CRUD + approval live on `{Name}Provider` via `exService` + `makeApiPath(resourceKey)`.
 
-## Decision
+How-to: skill `fe-module-service` (CustomAPI), `new-fe-crud-page` (screen), `new-be-custom-api` (table / BE endpoint).
 
 | Situation | Do this |
 | --- | --- |
-| GenCode Provider exists | Inject `{Name}Provider` for standard CRUD + approve/submitForApproval/disapprove/cancel |
-| CustomAPI on that resource | Add method on `pages/<MODULE>/.services/{name}.service.ts` as `XXXService extends XXXProvider` using `this.runAction(method, 'Action', data)` |
-| Page needs those custom actions | Inject `XXXService` (often as `pageProvider`) — never mutate `apiPath` / never `APIList.X.action =` |
-| Auth / Account (not MODULE_Resource) | Use `auth-endpoints.ts` / `ACCOUNT_ApplicationUserProvider` in custom.service |
-| Key **missing** from GenCode | Stop. Put table in EDMX and run GenCode. Until then helper under `pages/.../.services/` or `services/` with relative `connect` paths — never invent `APIList.NewKey` |
+| GenCode Provider exists | Inject `{Name}Provider` for CRUD + approve/submit/disapprove/cancel |
+| CustomAPI on that resource | `pages/<MODULE>/.services/{name}.service.ts`: `XXXService extends XXXProvider`, `this.runAction(method, 'Action', data)` |
+| Page needs those actions | Inject `XXXService` (often as `pageProvider`) |
+| Auth / Account | `auth-endpoints.ts` / `ACCOUNT_ApplicationUserProvider` in custom.service |
+| Key missing from GenCode | Stop. EDMX + GenCode. Until then a helper with relative `connect` paths — never invent `APIList.NewKey` |
 
 ## Must not
 
-- Do not edit GenCode output by hand when blocked: `api-list.ts`, `services.service.ts`, `model-list-interface.ts` — change `Services.tt` / `api-list.tt` then GenCode apply.
-- Do not add CustomAPI overlays on `APIList` in `global-variable.ts`.
-- Do not mutate `pageProvider.apiPath.*.url` or shared `APIList` URLs (singleton leak).
-- Do not invent a local fake GenCode CRUD stack.
-
-## Paths
-
-- GenCode providers: `resourceKey = 'MODULE_Resource'`; `super('MODULE_Resource', SearchConfig…)` after next GenCode.
-- Custom services: `ART-ERP-FE/src/app/pages/<MODULE>/.services/*.service.ts`
-- Approval exceptions (`…/Submit`): `SUBMIT_PATH_EXCEPTIONS` in `api-path.factory.ts`
-
-BE new table / CustomAPI: skill `new-be-custom-api`. FE screens: skill `new-fe-crud-page`.
+- Do not hand-edit `api-list.ts`, `services.service.ts`, `model-list-interface.ts`. Change `Services.tt` / `api-list.tt`, then GenCode.
+- Do not overlay CustomAPI on `APIList` in `global-variable.ts`.
+- Do not mutate `pageProvider.apiPath.*.url` or shared `APIList` URLs.
+- Do not invent a second CRUD stack.
