@@ -1,12 +1,12 @@
 ---
-description: ART-ERP-FE is Ionic Angular 20 with NgModules. Do not apply standalone, signals, or a second CRUD stack.
+description: ART-ERP-FE is Ionic Angular with NgModules. Do not apply standalone, signals, or a second CRUD stack.
 globs: ART-ERP-FE/**/*.ts,ART-ERP-FE/**/*.html,ART-ERP-FE/**/*.scss
 alwaysApply: false
 ---
 
 # ART-ERP-FE NgModule
 
-This repo overrides generic Angular 20. Standalone, signals, `@if` / `@for`, `inject()`-only, and OnPush-by-default do not apply unless the file already uses them.
+This repo keeps NgModules (not standalone-first). Do not convert pages to standalone, signals, `inject()`-only, or OnPush unless the file already uses them. Templates use Angular block control flow (`@if` / `@for` / `@switch`), not `*ngIf` / `*ngFor` / `*ngSwitch`.
 
 New list/detail page: skill `new-fe-crud-page`. UI strings: skill `i18n-keys`.
 
@@ -18,7 +18,7 @@ New list/detail page: skill `new-fe-crud-page`. UI strings: skill `i18n-keys`.
 - Lazy-load with `loadChildren` + `XxxPageModule`. Register the route in the domain `routing.module.ts` and spread that array in `app-routing.module.ts`. `SYS_Form.Code` equals the route path.
 - Import `ShareModule`. Detail modules also import `ReactiveFormsModule`.
 - Selector `app-kebab-case`. Class suffix `Page` or `Component`.
-- List UI is `app-data-table`. Detail inputs use `app-form-control`. Templates keep `*ngIf` / `*ngFor`.
+- List UI is `app-data-table`. Detail inputs use `app-form-control`. Templates use `@if` / `@for` / `@switch` (with `@for` track).
 - UI strings: `'English key' | translate`. Prettier: tabs, printWidth 180, single quotes, semicolons.
 - After logic changes, add or update a colocated `*.spec.ts` and run it.
 
@@ -27,4 +27,5 @@ New list/detail page: skill `new-fe-crud-page`. UI strings: skill `i18n-keys`.
 - Do not edit GenCode output: `services/static/services.service.ts`, `services/static/api-list.ts`, `models/model-list-interface.ts`. CustomAPI methods: skill `fe-module-service`. Do not overlay `APIList` in `global-variable.ts`. Do not invent `APIList.NewKey`. See rule `fe-gencode-api`.
 - Do not rewrite `page-base.ts`, `app.module.ts`, or `share.module.ts`.
 - Do not call `HttpClient` from a page. Do not name the list provider anything other than `pageProvider`.
-- Do not convert an NgModule page to standalone, signals, OnPush, native control flow, or `input()` / `output()`.
+- Do not convert an NgModule page to standalone, signals, OnPush, or `input()` / `output()`.
+- Do not introduce new `*ngIf` / `*ngFor` / `*ngSwitch` in templates; use `@if` / `@for` / `@switch`.
