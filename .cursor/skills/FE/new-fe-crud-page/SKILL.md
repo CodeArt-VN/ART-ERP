@@ -47,10 +47,11 @@ List imports: `IonicModule`, `CommonModule`, `FormsModule`, `ShareModule`, `Rout
 
 ## Detail audit row
 
-Every routed detail has an audit row at the bottom of the main form. Copy `flat-detail` (the `Other information` row). Show it only when the record exists (`*ngIf="item.Id"`):
+Every routed detail has an audit row at the bottom of the main form. Copy `flat-detail` (the `Other information` row). Show it only when the record exists (`@if (item.Id)`):
 
 ```html
-<ion-grid fixed *ngIf="item.Id">
+@if (item.Id) {
+<ion-grid fixed>
 	<form [formGroup]="formGroup">
 		<ion-row class="hr-group">
 			<ion-col size="12" size-sm="12" size-md="12" size-xl="3">
@@ -68,6 +69,7 @@ Every routed detail has an audit row at the bottom of the main form. Copy `flat-
 		</ion-row>
 	</form>
 </ion-grid>
+}
 ```
 
 Audit fields have no `(change)`. Their labels are existing English keys (`Created by`, `Created date`, `Last modified by`, `Last modified date`, `Branch`). Do not repeat a field that is already in the general section (for example `Remark`).
@@ -127,7 +129,7 @@ cd ART-ERP-FE && npx ng test --include=src/app/path/to/file.spec.ts --browsers=C
 - [ ] Provider is the generated `{Name}Provider`
 - [ ] Route in the domain routing module; path = `SYS_Form.Code`
 - [ ] List: `app-toolbar` + `app-data-table`
-- [ ] Detail: `isDetailPage`, `formGroup`, `app-form-control`, `saveChange2`, audit row (`*ngIf="item.Id"`, see Detail audit row)
+- [ ] Detail: `isDetailPage`, `formGroup`, `app-form-control`, `saveChange2`, audit row (`@if (item.Id)`, see Detail audit row)
 - [ ] List Name column does not use `flex-break`; no `padding-number-right` unless the last column is numeric
 - [ ] List status pills use `ion-chip` / `ion-badge`, with no custom height or font weight (see fe-data-table, Chips and badges)
 - [ ] Form `Name` and `Remark` are English keys in both locale files (see Form name and remark)
