@@ -1,0 +1,16 @@
+---
+description: SoT project tasks = ERP PM via MCP; TodoWrite only mirrors PM#Id.
+alwaysApply: true
+---
+
+# PM MCP tasks (SoT)
+
+- Source of truth for assigned / project work = ART-ERP MCP `pm_task_list` / `pm_task_get` / `pm_task_upsert` (`tbl_PM_Task`).
+- Do not treat Cursor TodoWrite, Goals, or `.cursor/plans` as the backlog once PM MCP is available. Plans files are a temporary bridge only.
+- TodoWrite may mirror progress only as `PM#<Id> …` after the task exists in ERP.
+- List first (compact, no Remark). Call `pm_task_get` when you need Content/Spec.
+- Triage “gấp”: `pm_task_list` with `urgent=true` (Priority + EndDatePlan) — no separate urgent tool.
+- Type = structure (`Project|Folder|List|Backlog|Task|Todo|Milestone`). SubType = work class (`Feature|Spec|Bug|…`). Never put Bug/Feature in Type.
+- Spec for humans = Remark (UI Content). Keep Feature/Spec Remark short HTML with Acceptance; leaf Remark = short notes only.
+- Subagents update only the leaf `PM#` they were given; parent rolls up epic. Do not mark FE work Done without UX done-gate / acceptance.
+- Before Done on FE tasks: respect `fe-ux-done-gate` / `fe-pm-ui-acceptance`.

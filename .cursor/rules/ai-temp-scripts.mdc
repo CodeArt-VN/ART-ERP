@@ -1,0 +1,20 @@
+---
+description: One-shot AI scripts and SQL go under tools/temp. Never ART-DMS/scripts or FE/scripts junk.
+alwaysApply: true
+---
+
+# AI temp scripts and SQL
+
+Throwaway probes are not product code. Write them only under worktree `tools/temp/` (gitignored via parent `tools`).
+
+## Must
+
+- Name with intent + date when useful, e.g. `tools/temp/hall-booking-keyword-2026-03-09.ts`.
+- Delete ad-hoc probes after the run. Real tests stay next to source: `*.spec.ts` / `ClassLibrary.Tests`.
+- SQL: `tools/temp/`, not `ART-DMS/scripts/`. CRM → `tools/temp/crm/` + `python3 tools/temp/crm/_tools/apply_sql.py`. WMS → `tools/temp/wms/`. Read the folder README before a new SQL folder.
+
+## Must not
+
+- Do not put one-shot SQL under `ART-DMS/scripts/` (runners `build-dms.sh`, `run-dms.sh`, `be-health.sh`, `gencode-main.ps1` stay).
+- Do not create `ART-ERP-FE/scripts/*-test.ts` or `scripts/*-smoke*`.
+- Do not commit temp scripts into `ART-ERP-FE/scripts/`, `ART-DMS/scripts/`, or any tracked tree.
