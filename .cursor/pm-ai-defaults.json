@@ -1,0 +1,22 @@
+{
+  "tenant": "demo1.appcenter.vn",
+  "database": "IN-ERP-Dev",
+  "workspace": { "Id": 1, "Code": "AI-AGENT", "Name": "AI Agent Workspace" },
+  "space": { "Id": 1, "Code": "AI-DEFAULT", "Name": "AI Default Space" },
+  "projectTask": { "Id": 1, "Code": "AI-PROJECT", "Name": "ART-ERP AI", "Type": "Project" },
+  "backlogList": { "Id": 2, "Code": "AI-BACKLOG", "Name": "AI Backlog", "Type": "List" },
+  "branchId": 1,
+  "statuses": [
+    { "Id": 1, "Code": "Open", "Name": "Open", "Type": "Active" },
+    { "Id": 2, "Code": "InProgress", "Name": "In progress", "Type": "Active" },
+    { "Id": 3, "Code": "InReview", "Name": "In review", "Type": "Active" },
+    { "Id": 4, "Code": "Done", "Name": "Done", "Type": "Done" },
+    { "Id": 5, "Code": "Closed", "Name": "Closed", "Type": "Closed" }
+  ],
+  "smokeFeatureTaskId": 3,
+  "mcpHeaders": {
+    "X-ERP-PM-Project-Id": "1",
+    "X-ERP-PM-Space-Id": "1",
+    "X-ERP-PM-Branch-Id": "1"
+  }
+}

@@ -1,14 +1,15 @@
 ---
-description: Before code, SQL, or starting servers, read art-erp-routing then the one matching skill. Do not implement from memory.
+description: Before code, SQL, or starting servers — PM Spec/task gate, then art-erp-routing one skill. Do not implement from memory.
 alwaysApply: true
 ---
 
 # Follow one skill
 
-Before writing code, SQL, or starting BE/FE:
+Before writing code, SQL, audit/upgrade checks, or starting BE/FE:
 
+0. **PM intake** (rule `pm-mcp-tasks`): Spec known? Is this a task? → create/list `PM#` or ask. Do not skip into routing/code without that gate.
 1. Read `.cursor/skills/art-erp-routing/SKILL.md`.
 2. Read the **one** skill that row names. Do not code a control, GenCode path, or local start from memory.
-3. Hard constraints in `run-local`, `fe-gencode-api`, `ai-temp-scripts`, and `fe-ux-done-gate` still apply.
+3. Hard constraints in `run-local`, `fe-gencode-api`, `ai-temp-scripts`, `fe-ux-done-gate`, and `pm-mcp-tasks` still apply.
 
-One task → one skill. Do not load every component skill.
+One task → one skill (plus PM gate). Do not load every component skill.
