@@ -1,5 +1,5 @@
 ---
-description: SoT project tasks = ERP PM via MCP; TodoWrite only mirrors PM#Id.
+description: SoT project tasks = ERP PM via MCP; Spec required before work; create PM# when it is a task.
 alwaysApply: true
 ---
 
@@ -8,9 +8,21 @@ alwaysApply: true
 - Source of truth for assigned / project work = ART-ERP MCP `pm_task_list` / `pm_task_get` / `pm_task_upsert` (`tbl_PM_Task`).
 - Do not treat Cursor TodoWrite, Goals, or `.cursor/plans` as the backlog once PM MCP is available. Plans files are a temporary bridge only.
 - TodoWrite may mirror progress only as `PM#<Id> …` after the task exists in ERP.
+
+## Intake gate (before audit, code, SQL, or “check giúp”)
+
+1. **Spec first** — AI must know What / Why / Acceptance (from user, existing Remark, or a short draft Spec). No Spec → do not implement; clarify or draft Spec and wait.
+2. **Recognized as a task** (deliverable work: feature, bug, chore, spike, upgrade verify, audit with follow-ups) → `pm_task_list` Keyword; if none, `pm_task_upsert` (Feature/Chore/Spike/Bug + Spec in Remark) **before** coding or deep audit. Then work under that `PM#`.
+3. **Unclear** (scope, goal, or whether it is a task) → **ask once**; do not invent Spec or skip PM.
+4. Tiny Q&A with no deliverable (e.g. “Ionic 9 hỗ trợ Angular mấy?”) may skip create — still do not invent a backlog item.
+
+## Ops
+
 - List first (compact, no Remark). Call `pm_task_get` when you need Content/Spec.
 - Triage “gấp”: `pm_task_list` with `urgent=true` (Priority + EndDatePlan) — no separate urgent tool.
 - Type = structure (`Project|Folder|List|Backlog|Task|Todo|Milestone`). SubType = work class (`Feature|Spec|Bug|…`). Never put Bug/Feature in Type.
-- Spec for humans = Remark (UI Content). Keep Feature/Spec Remark short HTML with Acceptance; leaf Remark = short notes only.
+- Spec for humans = Remark (UI Content / Quill). **Readable HTML required**: newlines between `h2`/`p`/`ul` (like `useSpecTemplate`), Vietnamese body, short human **Name**. Never one-line mashed HTML or engineer dump in Content. Leaf = short DoD only. Detail: skill `pm-orchestrate` § Spec in Remark.
+- **Schedule (5 datetime fields) — required on every create** (and fill gaps on update when blank): `StartDate`, `EndDate`, `StartDatePlan`, `EndDatePlan`, `Deadline` (ISO local). Prefer explicit values; if unknown use same window as MCP defaults (P1=+1d, P2=+3d, else +7d from start). Do not create with only Name/Remark. If live MCP schema lacks `Deadline`, use `data: { Deadline: "…" }`.
 - Subagents update only the leaf `PM#` they were given; parent rolls up epic. Do not mark FE work Done without UX done-gate / acceptance.
-- Before Done on FE tasks: respect `fe-ux-done-gate` / `fe-pm-ui-acceptance`.
+- Before Done on FE tasks: respect `fe-ux-done-gate` / `fe-pm-ui-acceptance`. When marking Done/Closed, set `EndDate` to actual finish if still a plan placeholder.
+- Orchestration detail: skill `pm-orchestrate`.
