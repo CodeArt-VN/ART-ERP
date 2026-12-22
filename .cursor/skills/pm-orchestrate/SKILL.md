@@ -9,7 +9,7 @@ description: >-
 
 # PM orchestrate (ERP SoT)
 
-MCP tools: `pm_task_list` | `pm_task_get` | `pm_task_upsert`.
+MCP tools: `pm_task_list` | `pm_task_get` | `pm_task_upsert` | `pm_task_batch`.
 
 **IN-ERP-Dev / demo1 defaults (AI workspace):** Project=`1` (ART-ERP AI), Space=`1` (AI Default Space), Branch=`1`, Workspace=`1` (AI-AGENT). Statuses: `Open` | `InProgress` | `InReview` | `Done` | `Closed`. Headers: `X-ERP-PM-Project-Id` / `Space-Id` / `Branch-Id` (or env `PM_DEFAULT_*`).
 
@@ -92,6 +92,55 @@ GOOD Name: Sửa import Ionic ModalController (lazy)
 
 Examples: “Hôm nay gấp?” → `triage`→`dispatch`. “Làm form X” → `clarify`→`commit-spec`→`breakdown`→`dispatch`→`status`.
 
+## MCP call modes (single vs batch)
+
+Hai mode gọi `pm_task_*`. **Không** song song nhiều upsert. Mode mặc định = single; chuỗi folder/move/update/delete → **một** `pm_task_batch` (tool MCP thật trong `ART-ERP-MCP`).
+
+| Mode | Tool | Khi nào |
+|------|------|---------|
+| `single` (mặc định) | `pm_task_list` / `pm_task_get` / `pm_task_upsert` | Một thao tác: list, get Spec, tạo/sửa 1 task |
+| `batch` (server) | **`pm_task_batch`** | Nhiều thao tác cấu trúc trong **một** lần gọi MCP |
+
+### `pm_task_batch` (server)
+
+- Input: `{ ops: [...], rateLimitBackoffMs?: 1500 }` — ops chạy **tuần tự** trong process MCP; op sau chỉ sau khi op trước xong.
+- Fail-fast: op lỗi → dừng; trả `ok:false`, `stoppedAt`, `results` (đã làm + lỗi).
+- Rate-limit (429): **một** backoff + **một** retry cho đúng op đó — không loop.
+- `create_folder` / `create_task` có thể `ref: "p0"`; op sau dùng `IDParent: "$p0"`.
+- `move_task`: `Id` hoặc `Ids: [142,…,149]` (server vẫn move từng Id tuần tự).
+- `delete`: mặc định soft (`Closed` + `IsOpen=false` + rename `[Đã xóa]`); `hard:true` = HTTP DELETE. `IsDeleted` qua Put có thể bị BE bỏ qua.
+- Giữ nguyên tool đơn lẻ — đừng giả batch bằng nhiều `pm_task_upsert` song song.
+
+### Ops
+
+| `op` | Ý |
+|------|---|
+| `create_folder` | Tạo Folder (+ optional `ref`, `IDParent`, schedule, Remark) |
+| `create_task` | Tạo Task/Todo… (+ SubType, Remark, Priority, `ref`) |
+| `move_task` | Đổi `IDParent` (`Id` hoặc `Ids[]`) |
+| `update_task` | Sửa field theo `Id` |
+| `delete` | Soft (default) hoặc `hard:true` |
+
+### Example — một `pm_task_batch`
+
+```json
+{
+  "ops": [
+    { "op": "create_folder", "Name": "CRM P0", "IDParent": 141, "ref": "p0" },
+    { "op": "move_task", "Ids": [142, 143, 144, 145, 146, 147, 148, 149], "IDParent": "$p0" },
+    { "op": "create_folder", "Name": "CRM P1", "IDParent": 141, "ref": "p1" },
+    { "op": "move_task", "Ids": [152, 154], "IDParent": "$p1" },
+    { "op": "create_folder", "Name": "CRM P2", "IDParent": 141, "ref": "p2" },
+    { "op": "move_task", "Ids": [155, 156], "IDParent": "$p2" },
+    { "op": "delete", "Id": 151 }
+  ]
+}
+```
+
+Sau batch: `pm_task_list({ IDParent: 141 })` để verify (list/get vẫn dùng tool đơn).
+
+**Single (một việc):** tạo CRM-09 → `pm_task_upsert` thôi, không cần batch.
+
 ## Human gates
 
 1. After clarify — no create until confirm (unless user already gave clear Spec + “làm đi”).  
@@ -103,6 +152,7 @@ Examples: “Hôm nay gấp?” → `triage`→`dispatch`. “Làm form X” →
 ## Token rules
 
 - List compact (default). Get Remark only when needed.  
-- Cap dispatch ≤5; stop batch on MCP 401 / reconnect.  
+- Cap dispatch ≤5; stop on MCP 401 / reconnect (báo user reconnect MCP).  
+- Chuỗi folder/move/update/delete → một `pm_task_batch` (server tuần tự + fail-fast + 1 rate-limit backoff).  
 - TodoWrite = `PM#123 …` mirror only.  
 - `.cursor/plans` = temporary bridge — prefer PM after commit-spec.

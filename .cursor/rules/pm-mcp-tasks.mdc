@@ -5,7 +5,7 @@ alwaysApply: true
 
 # PM MCP tasks (SoT)
 
-- Source of truth for assigned / project work = ART-ERP MCP `pm_task_list` / `pm_task_get` / `pm_task_upsert` (`tbl_PM_Task`).
+- Source of truth for assigned / project work = ART-ERP MCP `pm_task_list` / `pm_task_get` / `pm_task_upsert` / `pm_task_batch` (`tbl_PM_Task`). Batch = nhiều ops tuần tự trong một lần gọi (folder/move/update/delete).
 - Do not treat Cursor TodoWrite, Goals, or `.cursor/plans` as the backlog once PM MCP is available. Plans files are a temporary bridge only.
 - TodoWrite may mirror progress only as `PM#<Id> …` after the task exists in ERP.
 

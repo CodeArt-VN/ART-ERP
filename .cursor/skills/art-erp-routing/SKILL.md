@@ -32,6 +32,7 @@ Hard rules still apply: `run-local`, `fe-gencode-api`, `ai-temp-scripts`, `fe-ux
 | Which `ion-*` / `app-*` tag in `.html` | `fe-ionic` |
 | UI string, column label, `translate` | `i18n-keys` |
 | About to say the screen is done | `fe-pm-ui-acceptance` |
+| End-user review: is this form usable in real work | `fe-ux-form-review` |
 | Create/edit a saved Dynamic Report or chart | `create-dynamic-report` |
 | Start/stop/build local BE or FE | rule `run-local` + slash command (`start-local`, `start-be`, `start-fe`, `stop-be`, `rebuild-be`, `build-dms`, `build-web`) |
 | One-shot script or SQL | rule `ai-temp-scripts` |

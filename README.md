@@ -11,6 +11,8 @@ Workspace root. Two apps to run locally:
 
 **Worktree env:** [`.env/worktree.env`](.env/worktree.env) selects the active file (`CURRENT_ENV=adora.env`, `adora-dev.env`, …). Ports, Parallels share, and deploy creds live there. **VM IPs are not stored in env** — [`ART-DMS/scripts/be-health.sh`](ART-DMS/scripts/be-health.sh) discovers them from the running VM. Rule: [`.cursor/rules/run-local.mdc`](.cursor/rules/run-local.mdc).
 
+**BE production deploy:** SSH/SCP via [`ART-DMS/scripts/deploy-be-ssh.sh`](ART-DMS/scripts/deploy-be-ssh.sh) (`SSH_BACKEND_PATH` in env — not FTP). FE remains SCP to `FE_DEPLOY_*`.
+
 Agent constraints: [`.cursor/rules/`](.cursor/rules/). Workflows: [`.cursor/skills/`](.cursor/skills/). App notes: [`ART-DMS/README.md`](ART-DMS/README.md), [`ART-ERP-FE/README.md`](ART-ERP-FE/README.md).
 
 ---
