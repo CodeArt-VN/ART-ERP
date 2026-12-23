@@ -3,6 +3,8 @@
 # Bizfly sync preview samples (PII)
 tools/bizfly-sync-preview/
 .env
-tools
+tools/*
+!tools/publish-be/
+!tools/publish-fe/
 .cursor/mcp.json
 audit.log
