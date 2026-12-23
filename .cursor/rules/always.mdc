@@ -1,0 +1,16 @@
+---
+description: ART-ERP always-on constraints. Do the requested work, then stop.
+alwaysApply: true
+---
+
+# Always
+
+Do the requested work. When it is done, report and stop.
+
+Do not hand-edit GenCode output: `api-list.ts`, `services.service.ts`, `model-list-interface.ts`, `tbl_*.cs`, `Model.Context.cs`, `APIControllers.cs`.
+
+Local: load `.env/worktree.env` then `$CURRENT_ENV`. If `be-health.sh` prints any HTTP status, leave BE alone. Do not run MSBuild, `dotnet`, or IIS Express on macOS. Do not hardcode VM IPs.
+
+One-shot scripts and SQL go in `tools/temp/` only.
+
+Publish, report, or dashboard: run only after `/publish-fe`, `/publish-be`, `/create-dynamic-report`, or `/create-dashboard`. If the user asks without the slash, name the slash and stop.

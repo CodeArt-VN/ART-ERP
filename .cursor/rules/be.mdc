@@ -1,0 +1,15 @@
+---
+description: ART-DMS GenCode partials, CustomAPI, stored procedures, local build.
+globs: ART-DMS/**
+alwaysApply: false
+---
+
+# ART-DMS
+
+ASP.NET Web API 2, EF6 database-first. Customize with `partial class BS_{Name}` in `ClassLibrary/CustomBusiness/{MODULE}/`. Extra DTO fields: `ClassLibrary/CustomDTO/`. Extra HTTP: `API/Controllers/CustomAPI/{MODULE}/`, inherit `CustomApiController`. Register new files in `API/API.csproj`.
+
+Do not copy `CustomBusiness/VMS/` or `CustomAPI/VMS/`. Do not add a second CRUD controller for a generated table. Business logic stays in `BS_*`.
+
+Stored procedures: named parameters, `CommandType.StoredProcedure`, correct `SqlDbType`. Return SQL shape as-is. Optional strings: `DBNull.Value`.
+
+After BE edits that must be live: `./scripts/build-dms.sh` from `ART-DMS`. Local build is not publish.

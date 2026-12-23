@@ -1,0 +1,17 @@
+---
+description: ART-ERP-FE NgModule, pageProvider, CustomAPI. Applies when editing FE files.
+globs: ART-ERP-FE/**
+alwaysApply: false
+---
+
+# ART-ERP-FE
+
+Ionic + Angular NgModule. `standalone: false`. Do not convert to standalone, signals, or OnPush unless the file already uses them. Templates use `@if` / `@for` / `@switch`.
+
+- Extend `PageBase`. List/detail provider property is `pageProvider`.
+- Copy `_template/flat` + `flat-detail`, or `pages/WMS/zone`. Do not copy `pages/VMS/` or `services/vms/`.
+- GenCode provider exists: inject `{Name}Provider` for CRUD and approval.
+- CustomAPI: `pages/<MODULE>/.services/{name}.service.ts` extends the provider and uses `runAction`. Do not invent `APIList.NewKey`. Do not mutate `APIList` or `apiPath` URLs.
+- Do not call `HttpClient` from a page. Do not rewrite `page-base.ts`, `app.module.ts`, or `share.module.ts`.
+
+When handing over a finished screen: no bare `textarea` for document bodies, no English labels without i18n keys, no seed/TODO text, system link fields are not free-edit on create.
