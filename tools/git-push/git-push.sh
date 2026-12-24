@@ -5,6 +5,9 @@
 # Usage:
 #   ./tools/git-push/git-push.sh             # commit dirty repos, then push
 #   ./tools/git-push/git-push.sh --dry-run   # print the plan; nothing written
+#   ./tools/git-push/git-push.sh --messages FILE
+#       FILE lines: <repo-rel-path><TAB><commit message>
+#       repo-rel-path is "." for ART-ERP, or ART-DMS, ART-ERP-FE/src/app/pages/CRM, ...
 #
 # Output: one block per repo that changed, then skipped paths, or the error only.
 # Must stay compatible with macOS bash 3.2.
@@ -13,12 +16,21 @@ set -euo pipefail
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 DRY_RUN=0
-for arg in "$@"; do
-  case "$arg" in
-    --dry-run) DRY_RUN=1 ;;
-    *) die "unknown argument: $arg" ;;
+MESSAGES_FILE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=1; shift ;;
+    --messages)
+      [[ $# -ge 2 ]] || die "--messages needs a file"
+      MESSAGES_FILE="$2"
+      shift 2
+      ;;
+    *) die "unknown argument: $1" ;;
   esac
 done
+if [[ -n "$MESSAGES_FILE" ]]; then
+  [[ -f "$MESSAGES_FILE" ]] || die "messages file not found: $MESSAGES_FILE"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -130,17 +142,121 @@ only_submodules() {
   return 0
 }
 
+# Short name for a path in a commit subject.
+short_name() {
+  local path="$1"
+  local base
+  base="$(basename "$path")"
+  case "$path" in
+    .cursor/commands/*) echo "/${base%.md}" ;;
+    *) echo "$base" ;;
+  esac
+}
+
+join_names() {
+  local list="$1"
+  local n i item out
+  n="$(printf '%s\n' "$list" | awk 'NF' | wc -l | tr -d ' ')"
+  if [[ "$n" -eq 0 ]]; then
+    echo ""
+    return
+  fi
+  if [[ "$n" -eq 1 ]]; then
+    printf '%s\n' "$list" | awk 'NF {print; exit}'
+    return
+  fi
+  if [[ "$n" -gt 4 ]]; then
+    out="$(printf '%s\n' "$list" | awk 'NF {print}' | head -3 | paste -sd ',' - | sed 's/,/, /g')"
+    echo "$out, and $((n - 3)) more"
+    return
+  fi
+  i=0
+  out=""
+  while IFS= read -r item; do
+    [[ -z "$item" ]] && continue
+    i=$((i + 1))
+    if [[ "$i" -eq 1 ]]; then
+      out="$item"
+    elif [[ "$i" -eq "$n" ]]; then
+      out="$out and $item"
+    else
+      out="$out, $item"
+    fi
+  done <<< "$list"
+  echo "$out"
+}
+
+# Fallback subject from git name-status when no --messages line is given.
+summarize_files() {
+  local repo="$1"
+  local files="$2"
+  local f status added updated removed bumped
+  added=""
+  updated=""
+  removed=""
+  bumped=""
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    if is_git_repo "$repo/$f"; then
+      bumped="${bumped}$(short_name "$f")
+"
+      continue
+    fi
+    status="$(git -C "$repo" status --porcelain -- "$f" | head -1 | cut -c1-2)"
+    case "$status" in
+      \?\?|A*|*\ A) added="${added}$(short_name "$f")
+" ;;
+      *D*|D*) removed="${removed}$(short_name "$f")
+" ;;
+      *) updated="${updated}$(short_name "$f")
+" ;;
+    esac
+  done <<< "$files"
+
+  local parts part
+  parts=""
+  if [[ -n "$(printf '%s' "$added" | awk 'NF')" ]]; then
+    part="Add $(join_names "$added")"
+    parts="$part"
+  fi
+  if [[ -n "$(printf '%s' "$updated" | awk 'NF')" ]]; then
+    part="update $(join_names "$updated")"
+    [[ -n "$parts" ]] && parts="$parts; $part" || parts="Update $(join_names "$updated")"
+  fi
+  if [[ -n "$(printf '%s' "$removed" | awk 'NF')" ]]; then
+    part="remove $(join_names "$removed")"
+    [[ -n "$parts" ]] && parts="$parts; $part" || parts="Remove $(join_names "$removed")"
+  fi
+  if [[ -n "$(printf '%s' "$bumped" | awk 'NF')" ]]; then
+    part="bump $(join_names "$bumped")"
+    [[ -n "$parts" ]] && parts="$parts; $part" || parts="Bump $(join_names "$bumped")"
+  fi
+  # Capitalize first letter if the subject starts with update/remove/bump after a join.
+  parts="$(printf '%s' "$parts" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
+  echo "${parts}."
+}
+
+lookup_message() {
+  local label="$1"
+  [[ -n "$MESSAGES_FILE" ]] || return 1
+  awk -F '\t' -v key="$label" '$1 == key && NF >= 2 { print substr($0, index($0, $2)); found=1; exit }
+    END { if (!found) exit 1 }' "$MESSAGES_FILE"
+}
+
 commit_message() {
   local repo="$1"
   local files="$2"
-  local branch count
-  branch="$(git -C "$repo" rev-parse --abbrev-ref HEAD)"
-  if only_submodules "$repo" "$files"; then
-    echo "Bump nested submodule commits on $branch."
-  else
-    count="$(printf '%s\n' "$files" | grep -c . || true)"
-    echo "Save $count local file changes on $branch."
+  local label="$3"
+  local msg
+  if msg="$(lookup_message "$label")"; then
+    [[ -n "$msg" ]] || die "$label: empty commit message in $MESSAGES_FILE"
+    echo "$msg"
+    return
   fi
+  if [[ -n "$MESSAGES_FILE" ]]; then
+    die "$label: missing commit message in $MESSAGES_FILE"
+  fi
+  summarize_files "$repo" "$files"
 }
 
 SKIPPED_FILE="$(mktemp -t git-push-skipped)"
@@ -190,7 +306,7 @@ while IFS=$'\t' read -r depth rel; do
 
   CHANGED=1
   msg=""
-  [[ -n "$files" ]] && msg="$(commit_message "$repo" "$files")"
+  [[ -n "$files" ]] && msg="$(commit_message "$repo" "$files" "$label")"
 
   if [[ "$DRY_RUN" -eq 1 ]]; then
     echo "PLAN $label ($branch)"
