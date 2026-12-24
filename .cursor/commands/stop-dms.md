@@ -1,9 +1,11 @@
 ---
-name: stop-be
+name: stop-dms
 description: Stop ART-DMS IIS Express; confirm down with be-health.sh (live VM IPs)
 ---
 
-# Stop BE
+# Stop DMS
+
+This command is for `ART-DMS` only, not `ART-ERP-BE`.
 
 ```bash
 ENV_FILE=".env/$(sed -n 's/^CURRENT_ENV=//p' .env/worktree.env)"

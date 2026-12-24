@@ -5,9 +5,9 @@ description: Starts, stops, builds, or health-checks local ART-ERP BE/FE, switch
 
 # Local ART-ERP
 
-BE is `ART-DMS` (IIS Express in the Parallels VM). FE is `ART-ERP-FE`. `ART-ERP-BE/` is not the API.
+BE production/local hiện tại vẫn là `ART-DMS` (IIS Express in the Parallels VM). FE is `ART-ERP-FE`. Backend mới `ART-ERP-BE` build trên Mac bằng `dotnet`.
 
-Slash commands: `start-local`, `start-be`, `start-fe`, `stop-be`, `rebuild-be`, `build-dms`, `build-web`.
+Slash commands: `start-local`, `start-dms`, `start-fe`, `stop-dms`, `rebuild-be`, `build-dms`, `build-be`, `run-be`, `build-web`.
 
 ## Load env
 
@@ -34,7 +34,10 @@ Any HTTP status from `be-health.sh` means BE is up — leave it alone. Do not tr
 - After BE edits that must be live: `./scripts/build-dms.sh`, then `NO_BUILD=1 ./scripts/run-dms.sh` only if the API was stopped
 - FE: `cd ART-ERP-FE && ionic serve --port "$FE_PORT"`. One listener per app
 - Do not start FE with `npm start`, `ng serve`, or `npm run dev`
-- Do not run MSBuild, `dotnet`, or IIS Express on macOS
+- Do not run MSBuild or IIS Express on macOS
+- Do not run `dotnet` on macOS for `ART-DMS`
+- `ART-ERP-BE` build: `ART-ERP-BE/scripts/build-be.sh [build|rebuild|prod]` on Mac
+- `ART-ERP-BE` run: probe `ART-ERP-BE/scripts/run-be.sh --health`; if down, `ART-ERP-BE/scripts/run-be.sh` in one background terminal. URL `http://127.0.0.1:5080/health`
 - Do not edit `environment.ts` just to start
 
 ## Temp SQL / probes

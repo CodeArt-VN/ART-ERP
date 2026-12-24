@@ -9,6 +9,6 @@ Do the requested work. When it is done, report and stop.
 
 Do not hand-edit GenCode output: `api-list.ts`, `services.service.ts`, `model-list-interface.ts`, `tbl_*.cs`, `Model.Context.cs`, `APIControllers.cs`.
 
-Local: load `.env/worktree.env` then `$CURRENT_ENV`. If `be-health.sh` prints any HTTP status, leave BE alone. Do not run MSBuild, `dotnet`, or IIS Express on macOS. Do not hardcode VM IPs.
+Local: load `.env/worktree.env` then `$CURRENT_ENV`. If `be-health.sh` prints any HTTP status, leave BE alone. Do not run MSBuild or IIS Express on macOS. Do not run `dotnet` on macOS for `ART-DMS`. `ART-ERP-BE` builds/runs on Mac with `dotnet` via `ART-ERP-BE/scripts/build-be.sh` and `ART-ERP-BE/scripts/run-be.sh`. Do not hardcode VM IPs.
 
 One-shot scripts and SQL go in `tools/temp/` only.
