@@ -6,5 +6,7 @@ tools/bizfly-sync-preview/
 tools/*
 !tools/publish-be/
 !tools/publish-fe/
+!tools/git-push/
+!tools/git-push/**
 .cursor/mcp.json
 audit.log

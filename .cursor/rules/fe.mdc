@@ -6,7 +6,7 @@ alwaysApply: false
 
 # ART-ERP-FE
 
-Ionic + Angular NgModule. `standalone: false`. Do not convert to standalone, signals, or OnPush unless the file already uses them. Templates use `@if` / `@for` / `@switch`.
+Ionic + Angular NgModule. Templates use `@if` / `@for` / `@switch`.
 
 - Extend `PageBase`. List/detail provider property is `pageProvider`.
 - Copy `_template/flat` + `flat-detail`, or `pages/WMS/zone`. Do not copy `pages/VMS/` or `services/vms/`.
