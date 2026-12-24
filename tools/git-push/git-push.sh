@@ -104,7 +104,6 @@ collect_file_paths() {
     path="${path#\"}"
     path="${path%\"}"
     if should_skip "$path"; then
-      echo "$label/$path" >> "$SKIPPED_FILE"
       continue
     fi
     if is_git_repo "$repo/$path"; then
@@ -259,10 +258,8 @@ commit_message() {
   summarize_files "$repo" "$files"
 }
 
-SKIPPED_FILE="$(mktemp -t git-push-skipped)"
 REPO_LIST="$(mktemp -t git-push-repos)"
-trap 'rm -f "$SKIPPED_FILE" "$REPO_LIST"' EXIT
-: > "$SKIPPED_FILE"
+trap 'rm -f "$REPO_LIST"' EXIT
 
 list_repos | sort -t$'\t' -k1,1nr -k2,2 > "$REPO_LIST"
 
@@ -348,11 +345,6 @@ EOF
     echo "PUSH $label $branch $(git -C "$repo" rev-parse --short HEAD)"
   fi
 done < "$REPO_LIST"
-
-if [[ -s "$SKIPPED_FILE" ]]; then
-  echo "SKIPPED"
-  awk 'NF && !seen[$0]++' "$SKIPPED_FILE" | sed 's|^\./||; s|^/||; s/^/  /'
-fi
 
 if [[ "$CHANGED" -eq 0 ]]; then
   echo "OK nothing to commit or push"

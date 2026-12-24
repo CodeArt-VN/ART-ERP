@@ -52,4 +52,4 @@ If the script exits non-zero, report the failing repo and its error, then stop. 
 
 If a repo is behind its remote, or is detached HEAD with local changes, the script stops. Report that, then stop.
 
-On success, report each `COMMIT` and `PUSH` line, plus every `SKIPPED` path.
+On success, report each `COMMIT` and `PUSH` line. Do not list skipped local files.
