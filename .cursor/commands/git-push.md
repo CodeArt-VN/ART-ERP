@@ -5,7 +5,7 @@ description: Commit and push dirty ART-ERP repos via tools/git-push/git-push.sh,
 
 # Git push
 
-Commit and push only. Do not pull, rebase, merge, or force-push. Do not fix bugs found in the scan.
+Commit and push only. Pull, rebase, merge, or force-push if user asks. Do not fix bugs found in the scan.
 
 From the repo root on the Mac host:
 
