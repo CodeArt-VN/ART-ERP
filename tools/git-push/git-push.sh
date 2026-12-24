@@ -9,7 +9,8 @@
 #       FILE lines: <repo-rel-path><TAB><commit message>
 #       repo-rel-path is "." for ART-ERP, or ART-DMS, ART-ERP-FE/src/app/pages/CRM, ...
 #
-# Output: one block per repo that changed, then skipped paths, or the error only.
+# Output: one block per repo that changed, or the error only.
+# Non-dry-run requires tools/temp/git-push/bugbot-pass to contain exactly: BUGBOT: PASS
 # Must stay compatible with macOS bash 3.2.
 set -euo pipefail
 
@@ -35,6 +36,13 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
+
+if [[ "$DRY_RUN" -eq 0 ]]; then
+  PASS_FILE="$REPO_ROOT/tools/temp/git-push/bugbot-pass"
+  [[ -f "$PASS_FILE" ]] || die "missing $PASS_FILE; scan bugs and write BUGBOT: PASS first"
+  pass_line="$(tr -d '\r' < "$PASS_FILE" | head -1)"
+  [[ "$pass_line" == "BUGBOT: PASS" ]] || die "bugbot-pass must contain exactly: BUGBOT: PASS"
+fi
 
 is_git_repo() {
   local dir="$1"

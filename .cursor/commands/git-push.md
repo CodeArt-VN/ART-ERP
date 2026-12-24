@@ -5,7 +5,7 @@ description: Commit and push dirty ART-ERP repos via tools/git-push/git-push.sh,
 
 # Git push
 
-Commit and push only. Do not pull, rebase, merge, or force-push.
+Commit and push only. Do not pull, rebase, merge, or force-push. Do not fix bugs found in the scan.
 
 From the repo root on the Mac host:
 
@@ -15,9 +15,38 @@ From the repo root on the Mac host:
 ./tools/git-push/git-push.sh --dry-run
 ```
 
-2. For each `PLAN` repo, read `git status`, `git diff`, and recent `git log` in that repo. Write one commit subject that says what changed, in the same style as that repo's recent commits. Do not use a count such as "Save 5 local file changes".
+If the dry-run prints `OK nothing to commit or push`, stop and report that. Do not scan, commit, or push.
 
-3. Write `tools/temp/git-push/messages`, one line per dirty repo:
+2. For each `PLAN` repo, read `git status` and `git diff` (staged and unstaged, including untracked files that will be committed).
+
+3. Scan those changes for bugs **before** writing any commit message. Do not fix code.
+
+Critical (blocker — stop):
+
+- Secret leak: API key, token, hardcoded password, `.env` or credential file
+- Crash, null/undefined reference, unhandled exception on the main flow
+- Security hole: SQL injection, XSS, command injection, missing permission/auth check
+- Serious logic error: infinite loop, wrong boundary condition, race condition
+- Poor performance: N+1 query, DB/API call inside a loop, memory leak
+- Missing input validation, or swallowed error (`catch {}` empty)
+
+Warning:
+
+- Debug leftover: `console.log`, `debugger`, temporary print, sensitive `TODO`/`FIXME`
+
+Output:
+
+- No findings: reply with exactly one line `BUGBOT: PASS`, then continue. Write `BUGBOT: PASS` to `tools/temp/git-push/bugbot-pass`.
+- Any finding: stop for the user to decide. Do not write messages, commit, or push. Print `BUGBOT: FAIL` and a table sorted from heavy to light:
+
+```
+| Severity | Location (file:line) | Finding |
+|---|---|---|
+```
+
+4. After `BUGBOT: PASS`, for each `PLAN` repo read recent `git log`. Write one commit subject that says what changed, in the same style as that repo's recent commits. Do not use a count such as "Save 5 local file changes".
+
+5. Write `tools/temp/git-push/messages`, one line per dirty repo:
 
 ```
 .<TAB>Add /git-push so dirty repos commit and push from nested submodule to root.
@@ -26,11 +55,13 @@ ART-DMS<TAB>Add health endpoint with version info.
 
 The first field is the repo path from the `PLAN` line (`.` for ART-ERP).
 
-4. Commit and push:
+6. Commit and push:
 
 ```bash
 ./tools/git-push/git-push.sh --messages tools/temp/git-push/messages
 ```
+
+The script refuses to commit unless `tools/temp/git-push/bugbot-pass` contains `BUGBOT: PASS`.
 
 The script walks every git repo in the workspace, deepest first:
 
