@@ -288,9 +288,6 @@ while IFS=$'\t' read -r depth rel; do
     continue
   fi
 
-  git -C "$repo" fetch origin --quiet 2>/dev/null || git -C "$repo" fetch --quiet \
-    || die "$label: git fetch failed"
-
   paths="$(collect_file_paths "$repo" "$label")"
   subs="$(collect_moved_submodules "$repo")"
   files="$(printf '%s\n%s\n' "$paths" "$subs" | awk 'NF && !seen[$0]++')"
@@ -298,13 +295,10 @@ while IFS=$'\t' read -r depth rel; do
   ahead=0
   upstream="$(git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
   if [[ -n "$upstream" ]]; then
-    behind="$(git -C "$repo" rev-list --count "HEAD..$upstream")"
     ahead="$(git -C "$repo" rev-list --count "$upstream..HEAD")"
-    if [[ "$behind" -gt 0 ]]; then
-      die "$label is $behind commit(s) behind $upstream; pull or rebase first"
-    fi
   fi
 
+  # Clean repos with nothing to push: skip without talking to the remote.
   if [[ -z "$files" && "$ahead" -eq 0 && -n "$upstream" ]]; then
     continue
   fi
@@ -323,6 +317,20 @@ while IFS=$'\t' read -r depth rel; do
       echo "  push origin $branch"
     fi
     continue
+  fi
+
+  # Fetch only repos that will commit or push.
+  if git -C "$repo" remote get-url origin >/dev/null 2>&1; then
+    git -C "$repo" fetch origin --quiet || die "$label: git fetch failed"
+  else
+    git -C "$repo" fetch --quiet || die "$label: git fetch failed"
+  fi
+  if [[ -n "$upstream" ]]; then
+    behind="$(git -C "$repo" rev-list --count "HEAD..$upstream")"
+    ahead="$(git -C "$repo" rev-list --count "$upstream..HEAD")"
+    if [[ "$behind" -gt 0 ]]; then
+      die "$label is $behind commit(s) behind $upstream; pull or rebase first"
+    fi
   fi
 
   if [[ -n "$files" ]]; then

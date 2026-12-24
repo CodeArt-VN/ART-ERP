@@ -15,6 +15,8 @@ From the repo root on the Mac host:
 ./tools/git-push/git-push.sh --dry-run
 ```
 
+Dry-run reads local status only. It does not fetch. Fetch runs later, and only for repos that will commit or push.
+
 If the dry-run prints `OK nothing to commit or push`, stop and report that. Do not scan, commit, or push.
 
 2. For each `PLAN` repo, read `git status` and `git diff` (staged and unstaged, including untracked files that will be committed).
@@ -69,7 +71,7 @@ The script walks every git repo in the workspace, deepest first:
 2. Root submodules (`ART-DMS`, `ART-ERP-FE`, `ART-ERP-MCP`, `ART-ERP-n8n-package`, `ART-ERP-BE`).
 3. ART-ERP itself.
 
-For each dirty repo it fetches, commits the allowed paths, bumps the parent gitlink, then pushes the current branch. A branch with no upstream gets `git push -u origin HEAD`.
+For each dirty repo it fetches that repo, commits the allowed paths, bumps the parent gitlink, then pushes the current branch. A branch with no upstream gets `git push -u origin HEAD`. Clean repos are skipped without fetch.
 
 Skipped and never committed:
 
