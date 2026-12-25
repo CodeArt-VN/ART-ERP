@@ -29,9 +29,6 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown argument: $1" ;;
   esac
 done
-if [[ -n "$MESSAGES_FILE" ]]; then
-  [[ -f "$MESSAGES_FILE" ]] || die "messages file not found: $MESSAGES_FILE"
-fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
