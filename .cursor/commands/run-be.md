@@ -5,7 +5,7 @@ description: Start ART-ERP-BE API on Mac; skip if /health already returns 200
 
 # Run BE (ART-ERP-BE)
 
-Start the new backend `ART-ERP-BE` on the Mac. Do **not** use the Parallels VM. Do **not** start `ART-DMS` (`/start-dms`).
+Start the new backend `ART-ERP-BE` on the Mac.
 
 Health URL: `http://127.0.0.1:5080/health`
 
