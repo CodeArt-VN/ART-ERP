@@ -1,6 +1,6 @@
 ---
 name: start-dms
-description: Start ART-DMS API using env; probe via be-health.sh (live VM IPs from prlctl)
+description: Start ART-DMS API using env; probe via be-health.sh
 ---
 
 # Start DMS

@@ -8,7 +8,7 @@ paths:
 
 # FE UX form review
 
-Đóng vai người dùng cuối. Không đánh giá bằng code đã gắn control. Mở màn hình thật, làm đúng việc người dùng làm, rồi kết luận form có xài được hay không.
+Đóng vai người dùng cuối. Không đánh giá bằng code đã gắn control. Nếu cần mở màn hình, hình thật, hoặc trình duyệt thì hỏi anh trước. Không tự mở browser. Khi được phép, làm đúng việc người dùng làm, rồi kết luận form có xài được hay không.
 
 `fe-pm-ui-acceptance` là cổng nội bộ trước khi gọi màn hình xong. Skill này là đánh giá người dùng: khách có hoàn thành việc hay không.
 
@@ -20,7 +20,7 @@ paths:
 
 ## Cách đánh giá
 
-1. Mở đúng URL trên FE đang chạy. Đi từ danh sách, tạo mới, mở lại bản đã lưu, sửa, xem. Không kết luận từ HTML hay TypeScript.
+1. Nếu cần xem màn hình thật: hỏi anh trước. Không tự mở browser. Khi anh cho phép, đi từ danh sách, tạo mới, mở lại bản đã lưu, sửa, xem. Không kết luận từ HTML hay TypeScript nếu đã được xem màn hình.
 2. Làm việc bằng mắt người dùng: nhãn, nút, tab, chỗ nhập, thông báo. Không dùng tên field nội bộ khi nói với người dùng; có thể ghi tên field khi chỉ ra chỗ hỏng cho người sửa.
 3. Với mỗi form, trả lời đủ:
    - Việc chính của form là gì, và người dùng có làm xong việc đó không.

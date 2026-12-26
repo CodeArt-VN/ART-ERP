@@ -132,7 +132,6 @@ cd ART-ERP-FE && npx ng test --include=src/app/path/to/file.spec.ts --browsers=C
 - [ ] List Name column does not use `flex-break`; no `padding-number-right` unless the last column is numeric
 - [ ] List status pills use `ion-chip` / `ion-badge`, with no custom height or font weight (see fe-data-table, Chips and badges)
 - [ ] Form `Name` and `Remark` are English keys in both locale files (see Form name and remark)
-- [ ] List checked in the browser at desktop width and at 908px (see fe-data-table, Verify before reporting)
 - [ ] Every clickable element that is not an `ion-button` has `class="clickable"` (list and detail)
 - [ ] Child records: tabs, tree or table, and sheet popups follow Detail with child tabs
 - [ ] No hard-coded colour in the page or popup SCSS

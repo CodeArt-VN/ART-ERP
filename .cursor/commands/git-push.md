@@ -7,82 +7,49 @@ description: Commit and push dirty ART-ERP repos via tools/git-push/git-push.sh,
 
 Commit and push only. Pull, rebase, merge, or force-push if user asks. Do not fix bugs found in the scan.
 
-From the repo root on the Mac host:
+1. Preview dirty repos and files: `./tools/git-push/git-push.sh --dry-run`.
+   Dry-run reads local status only (no fetch). If it prints `OK nothing to commit or push`, stop and report — do not scan, commit, or push.
 
-1. Preview dirty repos and files:
+2. For each `PLAN` repo, read `git status` and `git diff` (staged + unstaged, including untracked files to be committed).
 
-```bash
-./tools/git-push/git-push.sh --dry-run
-```
+3. Scan changes for bugs **before** writing any commit message. Do not fix code.
+   - **Critical (blocker):** secret leak, crash/null-ref/unhandled exception on main flow, security hole (SQLi/XSS/command injection/missing auth), serious logic error (infinite loop/wrong boundary/race condition), poor performance (N+1/DB call in loop/memory leak), missing input validation or swallowed error (`catch {}`).
+   - **Warning:** debug leftover (`console.log`, `debugger`, temp print, sensitive TODO/FIXME).
 
-Dry-run reads local status only. It does not fetch. Fetch runs later, and only for repos that will commit or push.
+   Output:
+   - No findings → write `BUGBOT: PASS` to `tools/temp/git-push/bugbot-pass`, reply one line `BUGBOT: PASS`, continue.
+   - Any finding → stop for user decision, print `BUGBOT: FAIL` and a severity-sorted table (heavy→light):
 
-If the dry-run prints `OK nothing to commit or push`, stop and report that. Do not scan, commit, or push.
+   ```
+   | Severity | Location (file:line) | Finding |
+   |---|---|---|
+   ```
 
-2. For each `PLAN` repo, read `git status` and `git diff` (staged and unstaged, including untracked files that will be committed).
-
-3. Scan those changes for bugs **before** writing any commit message. Do not fix code.
-
-Critical (blocker — stop):
-
-- Secret leak: API key, token, hardcoded password, `.env` or credential file
-- Crash, null/undefined reference, unhandled exception on the main flow
-- Security hole: SQL injection, XSS, command injection, missing permission/auth check
-- Serious logic error: infinite loop, wrong boundary condition, race condition
-- Poor performance: N+1 query, DB/API call inside a loop, memory leak
-- Missing input validation, or swallowed error (`catch {}` empty)
-
-Warning:
-
-- Debug leftover: `console.log`, `debugger`, temporary print, sensitive `TODO`/`FIXME`
-
-Output:
-
-- No findings: reply with exactly one line `BUGBOT: PASS`, then continue. Write `BUGBOT: PASS` to `tools/temp/git-push/bugbot-pass`.
-- Any finding: stop for the user to decide. Do not write messages, commit, or push. Print `BUGBOT: FAIL` and a table sorted from heavy to light:
-
-```
-| Severity | Location (file:line) | Finding |
-|---|---|---|
-```
-
-4. After `BUGBOT: PASS`, for each `PLAN` repo read recent `git log`. Write one commit subject that says what changed, in the same style as that repo's recent commits. Do not use a count such as "Save 5 local file changes".
+4. After `BUGBOT: PASS`, read recent `git log` per `PLAN` repo. Write one commit subject explaining the **purpose** (what problem solved or feature added). Do NOT list filenames, count files ("Save 5 changes"), or say "Update" without context.
 
 5. Write `tools/temp/git-push/messages`, one line per dirty repo:
 
-```
-.<TAB>Add /git-push so dirty repos commit and push from nested submodule to root.
-ART-DMS<TAB>Add health endpoint with version info.
-```
+   ```bash
+   printf '.\tRefactor cursor skills and hooks.\n' > tools/temp/git-push/messages
+   printf 'ART-DMS\tAdd getCustom with IDJobTitle child expansion.\n' >> tools/temp/git-push/messages
+   ```
 
-The first field is the repo path from the `PLAN` line (`.` for ART-ERP).
+   Each line: `<repo-path>\t<commit-message>` (`\t` = real tab, use `printf`, NOT literal `<TAB>`).
+   First field is the repo path from the `PLAN` line (`.`, or nested like `ART-ERP-FE/src/app/pages/CRM`).
+   **Every PLAN repo must have a message line or the script will fail.**
 
-6. Commit and push:
+6. Commit and push: `./tools/git-push/git-push.sh --messages tools/temp/git-push/messages`.
+   The script refuses to commit unless `tools/temp/git-push/bugbot-pass` contains `BUGBOT: PASS`.
 
-```bash
-./tools/git-push/git-push.sh --messages tools/temp/git-push/messages
-```
+   The script walks every git repo deepest-first:
+   1. FE page submodules (`ART-ERP-FE/src/app/pages/*`)
+   2. Root submodules (`ART-DMS`, `ART-ERP-FE`, `ART-ERP-MCP`, `ART-ERP-n8n-package`, `ART-ERP-BE`)
+   3. ART-ERP itself
 
-The script refuses to commit unless `tools/temp/git-push/bugbot-pass` contains `BUGBOT: PASS`.
+   For each dirty repo: fetch → commit allowed paths → bump parent gitlink → push current branch. Branch without upstream gets `-u`. Clean repos are skipped (no fetch).
 
-The script walks every git repo in the workspace, deepest first:
+   **Skipped:** `exports/`, `.DS_Store`, `ART-DMS/scripts/.be-deploy-state/`, `ART-DMS/ClassLibrary/Model.edmx.*-base`, `.env`/keys/credential files.
 
-1. FE page submodules (`ART-ERP-FE/src/app/pages/*`).
-2. Root submodules (`ART-DMS`, `ART-ERP-FE`, `ART-ERP-MCP`, `ART-ERP-n8n-package`, `ART-ERP-BE`).
-3. ART-ERP itself.
-
-For each dirty repo it fetches that repo, commits the allowed paths, bumps the parent gitlink, then pushes the current branch. A branch with no upstream gets `git push -u origin HEAD`. Clean repos are skipped without fetch.
-
-Skipped and never committed:
-
-- `exports/`
-- `.DS_Store`
-- `ART-DMS/scripts/.be-deploy-state/`
-- `ART-DMS/ClassLibrary/Model.edmx.*-base`
-- `.env`, keys, and credential files
-
-If the script exits non-zero, report the failing repo and its error, then stop. Do not push a repo the script did not push.
-
-If a repo is behind its remote, or is detached HEAD with local changes, the script stops. Report that, then stop.
-
-On success, report each `COMMIT` and `PUSH` line. Do not list skipped local files.
+   - Script exits non-zero → report failing repo and error, then stop. Do not push repos the script didn't push.
+   - Repo behind remote or detached HEAD with local changes → stop, report, then stop.
+   - On success → report each `COMMIT` and `PUSH` line. Do not list skipped local files.

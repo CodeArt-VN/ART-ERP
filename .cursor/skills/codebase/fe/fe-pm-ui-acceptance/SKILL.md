@@ -54,7 +54,6 @@ Do not put amendment/parent linkage (`RefContractID`, `IDParentContract`) as fre
 
 Only after checklist:
 
-- URL verified (`#/…`)
 - What the buyer can do in 30s
 - What was explicitly out of scope
 

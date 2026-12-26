@@ -1,6 +1,6 @@
 ---
 name: start-local
-description: Start local BE then FE using env; BE probe via be-health.sh (live VM IPs)
+description: Start local BE then FE using env; BE probe via be-health.sh
 ---
 
 # Start local (BE + FE)

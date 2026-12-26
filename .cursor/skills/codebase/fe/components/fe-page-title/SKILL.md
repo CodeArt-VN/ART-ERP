@@ -81,7 +81,7 @@ The `pageConfig` setter runs when Angular sets that input, not when individual `
 
 Pass English translate keys for `title` and `remark`. Do not add `| translate` on the host bindings. New strings: skill `i18n-keys`.
 
-Global layout: `ART-ERP-FE/src/theme/common.scss` styles `app-page-title` as `display: block; position: sticky; left: 0;`.
+Global layout: `ART-ERP-FE/src/theme/common/_layout.scss` styles `app-page-title` as `display: block; position: sticky; left: 0;`.
 
 ## Do not
 

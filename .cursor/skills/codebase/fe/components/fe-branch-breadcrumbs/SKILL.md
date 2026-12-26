@@ -95,7 +95,7 @@ Examples:
 | `Items` | Flat tree rows: `Id`, `IDParent`, `Name` (any similar hierarchy works, e.g. job titles on staff list) |
 | `maxItems` | Fixed visible crumb count; when set, **disables** width-based `autoFit` |
 | `itemsBeforeCollapse` / `itemsAfterCollapse` | Ionic collapse split (defaults `1` / `1`) |
-| `autoFit` | Default `true`: shrink middle crumbs to fit cell width (datatable styling in `data-table.scss`) |
+| `autoFit` | Default `true`: shrink middle crumbs to fit cell width (datatable styling in `data-table/_cell.scss`) |
 
 Optional `class="medium"` matches list subtitle sizing (VMS lists).
 

@@ -59,12 +59,12 @@ def deny(path):
                     "DENIED by project hook .cursor/hooks/block-gencode-edit.py. "
                     "Do not retry and do not use the shell to write this file. "
                     "%s is GenCode output and will be overwritten. "
-                    "Follow rule fe-gencode-api: CustomAPI extras are a PROPERTY on a key "
-                    "that already exists in api-list.ts "
-                    "(APIList.CRM_Contract.sign = … in global-variable.ts). "
-                    "If the key is missing, GenCode first, or call ApiSetting.apiDomain / "
-                    "a helper under services/ or pages/ — never APIList.NewKey = { getList… }. "
-                    "BE: CustomBusiness hooks or CustomAPI, not tbl_*.cs / Model.Context.cs / "
+                    "Follow rule fe.mdc: CustomAPI uses {name}.service.ts + runAction. "
+                    "Do not invent APIList.NewKey. Do not mutate APIList or apiPath. "
+                    "Skill fe-module-service: do not overlay CustomAPI on APIList / "
+                    "global-variable.ts. If the key is missing, GenCode first, or use a "
+                    "service with relative connect. "
+                    "BE: CustomBusiness / CustomAPI, not tbl_*.cs / Model.Context.cs / "
                     "APIControllers.cs."
                 )
                 % shown,

@@ -15,7 +15,7 @@ Copy the chrome. Do not invent a button bar, `expand="block"`, `ion-buttons` in 
 Canonical files:
 
 - Chrome: `ART-ERP-FE/src/app/pages/ACCOUNTANT/currency-detail/currency-detail.page.html`
-- Form box (`.edit-box`): `ART-ERP-FE/src/theme/common.scss` + CRM example `ART-ERP-FE/src/app/pages/CRM/opportunity-detail/modals/activity-modal.page.html`
+- Form box (`.edit-box`): `ART-ERP-FE/src/theme/common/_modal.scss` + CRM example `ART-ERP-FE/src/app/pages/CRM/opportunity-detail/modals/activity-modal.page.html`
 - Edit footer (Discard changes): `ART-ERP-FE/src/app/pages/SYS/system-type-detail/system-type-detail.page.html`
 - List filter sheet: `ART-ERP-FE/src/app/components/data-table/data-table.component.html` (`ion-modal.form-1column`)
 
@@ -36,7 +36,7 @@ Canonical files:
 	<!-- dropdown host when the popup uses ng-select / appendTo -->
 	<div id="my-popup-modal" style="position: absolute; z-index: 30005"></div>
 	<form [formGroup]="formGroup">
-		<!-- required: white box around form controls (theme/common.scss .edit-box) -->
+		<!-- required: white box around form controls (theme/common/_modal.scss .edit-box) -->
 		<div class="edit-box">
 			<ion-grid fixed>
 				<ion-row>
@@ -65,7 +65,7 @@ Header and footer are both `[translucent]="true" collapse="fade"`. `ion-content`
 
 ### Form box (`.edit-box`) — required for form popups
 
-Any popup whose body is `app-form-control` fields must wrap the `ion-grid` in `<div class="edit-box">`. Style lives in `theme/common.scss` (do not re-declare in the page SCSS unless the page needs extra rules like `.edit-box .hr-group`).
+Any popup whose body is `app-form-control` fields must wrap the `ion-grid` in `<div class="edit-box">`. Style lives in `theme/common/_modal.scss` (do not re-declare in the page SCSS unless the page needs extra rules like `.edit-box .hr-group`).
 
 - Looks like detail-page cards: white background, light border, 6px radius, 12px margin.
 - At ≤425px, global `ion-modal` rules flush the box to the sheet edges (no side margin / side border / radius) while keeping the 12px padding inside — same idea as data-table edge-to-edge.
@@ -125,7 +125,7 @@ if (role === 'saved') await this.reload();
 
 When a popup edits a parent and also lists its children (a stage and its tasks), the list goes last in the popup, as an iOS settings group:
 
-- Section head: `div.ios-settings-head` (theme/common.scss) wrapping `ion-text color="medium"` — do **not** put `padding-inline` inline (≤425px clears head padding with the inset list). The head's right side holds icon-only `ion-button size="small" fill="clear"`: add (`add-circle-outline`) first, then sort (`swap-vertical-outline`, `fill="solid"` while on). Only an icon, no text.
+- Section head: `div.ios-settings-head` (theme/common/_modal.scss) wrapping `ion-text color="medium"` — do **not** put `padding-inline` inline (≤425px clears head padding with the inset list). The head's right side holds icon-only `ion-button size="small" fill="clear"`: add (`add-circle-outline`) first, then sort (`swap-vertical-outline`, `fill="solid"` while on). Only an icon, no text.
 - `ion-list [inset]="true"` with one `ion-item` per child: type icon `slot="start"`, name, and an edit icon button `slot="end"` (`create-outline`). Tapping edit opens the child sheet popup.
 - Sort switches on in place: `ion-reorder-group [disabled]="!sorting"` and `ion-reorder slot="end"` replace the edit button while on. Each drop renumbers from 1 and saves only the rows whose `Sort` changed; on a failed save, restore the previous order and show the error. Do not open a second popup for sorting.
 - Empty state is a single `ion-item lines="none"` with a medium label.
@@ -134,7 +134,7 @@ Fields are `app-form-control` inside `.edit-box` → `ion-grid fixed`. Labels ar
 
 ## Narrow phone (≤425px)
 
-Do not add per-popup padding overrides for small screens. `theme/common.scss` already zeros side padding on `ion-modal` content / grid / `.edit-box` margins at `max-width: calc(425px)`, matching data-table edge-to-edge. Keep using `.edit-box` and the sheet classes (`form-1column`, `form-2columns`).
+Do not add per-popup padding overrides for small screens. `theme/common/_modal.scss` already zeros side padding on `ion-modal` content / grid / `.edit-box` margins at `max-width: calc(425px)`, matching data-table edge-to-edge. Keep using `.edit-box` and the sheet classes (`form-1column`, `form-2columns`).
 
 ## List filter sheet
 

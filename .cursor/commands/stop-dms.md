@@ -1,6 +1,6 @@
 ---
 name: stop-dms
-description: Stop ART-DMS IIS Express; confirm down with be-health.sh (live VM IPs)
+description: Stop ART-DMS IIS Express; confirm down with be-health.sh
 ---
 
 # Stop DMS

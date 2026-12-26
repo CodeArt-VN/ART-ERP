@@ -10,7 +10,7 @@ paths:
 
 Look and density for ART-ERP-FE. **Which tag to put in HTML** → skill `fe-ionic`. Control props → that control’s skill. Done-gate → `fe-pm-ui-acceptance`.
 
-Not landing pages / Tailwind demos. Stack: rule `fe.mdc` (no zoneless/signals/OnPush migration as UI work).
+Not landing pages / Tailwind demos. Stack: rule `fe.mdc` (Ionic + Angular NgModule).
 
 ## Density & anti-slop
 

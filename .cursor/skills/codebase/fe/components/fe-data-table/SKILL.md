@@ -19,7 +19,7 @@ Canonical files:
 
 Mobile filter sheet chrome lives in `data-table.component.html` (`ion-modal.form-1column` + `.edit-box`). When that sheet changes, skill `fe-popup` — do not duplicate popup chrome here.
 
-Column width CSS tokens live in `ART-ERP-FE/src/theme/data-table.scss` (`.col-*`). Host layout helpers: `box-shadow`, `responsive`, `padding-number-right`, `small-width`.
+Column width CSS tokens live in `ART-ERP-FE/src/theme/data-table/_columns.scss` (`.col-*`). Host layout helpers: `box-shadow`, `responsive`, `padding-number-right`, `small-width` in `theme/data-table/_responsive.scss`.
 
 ## Copy this
 
@@ -118,7 +118,7 @@ Optional empty state: `<datatable-empty-message>` with `datatable-empty-message-
 - Keep the flat host bindings for CRUD lists (`rows` / `trackBy` / `selectedRows` / `showSpinner` / `showFilter` / `query` / `dataInfinite` / `filter` / `sort` / `selectedRowsChange`).
 - Prefer `.col-*` classes over one-off widths.
 - Column `name` strings: English translate keys — skill `i18n-keys`.
-- Put `class="clickable"` (`theme/common.scss`, `cursor: pointer`) on every element that is not an `ion-button` and reacts to `(click)` or `routerLink`: name text, icon, chevron, header toggle, the `div` around a name cell. `ion-button` already shows a pointer. Check both the list and the detail page.
+- Put `class="clickable"` (`theme/common/_utilities.scss`, `cursor: pointer`) on every element that is not an `ion-button` and reacts to `(click)` or `routerLink`: name text, icon, chevron, header toggle, the `div` around a name cell. `ion-button` already shows a pointer. Check both the list and the detail page.
 
 ## Must not
 
@@ -132,7 +132,7 @@ Optional empty state: `<datatable-empty-message>` with `datatable-empty-message-
 - Add `flex-break` to the Name column. It forces the column onto its own row, so Name no longer sits beside the ID. Use it only on a column that must wrap under the others.
 - Add `padding-number-right` to a list without a numeric last column. The responsive theme gives each row `padding-right: 110px` with that class.
 - Hand-style a pill, badge or chip with spans. Use `ion-chip` or `ion-badge`.
-- Add a page-specific rule to `src/theme/data-table.scss`. That file applies to every table.
+- Add a page-specific rule under `src/theme/data-table/`. Those partials apply to every table.
 
 ## Cell content
 
@@ -163,7 +163,7 @@ Name cell, in this order: indent `span.spacing` per level, chevron `ion-icon.min
 
 ## Narrow screens (card mode)
 
-`responsive` turns rows into cards at ≤1164px (`max-width: calc(1164px + 0px)` in `data-table.scss`). On a page table keep one line per row:
+`responsive` turns rows into cards at ≤1164px (`max-width: calc(1164px + 0px)` in `data-table/_responsive.scss`). On a page table keep one line per row:
 
 - Keep the header visible when it holds the add and reorder buttons (the theme hides it in card mode).
 - A chip that has an icon and a text becomes a bare icon: no background, no padding, no radius, no `ion-icon` margin, 16px box. Place it before the name (`order: 1`, name `order: 2`). When it is the only content, do not leave a right padding; the icon box is the whole chip.
@@ -174,17 +174,8 @@ Name cell, in this order: indent `span.spacing` per level, chevron `ion-icon.min
 
 ## Table inside a card or tab
 
-A detail tab with its own table already sits in a card (`row-full shadow`). The `responsive` mixin then adds a second inset. At ≤1164px it sets on `app-data-table`: `padding-inline: 16px`, `display: flex; flex-direction: column; gap: 16px` (the gap between header and body), and on `datatable-body`: `gap: 16px`, `padding-bottom: 16px`. Set `padding-inline: 0`, `gap: 0`, and on `datatable-body` `gap: 0` and `padding-bottom: 0` in the page SCSS so the header, rows and card edge touch. Do not change `data-table.scss`.
+A detail tab with its own table already sits in a card (`row-full shadow`). The `responsive` mixin then adds a second inset. At ≤1164px it sets on `app-data-table`: `padding-inline: 16px`, `display: flex; flex-direction: column; gap: 16px` (the gap between header and body), and on `datatable-body`: `gap: 16px`, `padding-bottom: 16px`. Set `padding-inline: 0`, `gap: 0`, and on `datatable-body` `gap: 0` and `padding-bottom: 0` in the page SCSS so the header, rows and card edge touch. Do not change `data-table/_responsive.scss`.
 
 ## Global theme
 
-- `src/theme/data-table.scss` affects every `app-data-table`. Column width tokens (`.col-*`) can be changed there. Any other change is global.
-- Before reporting a change to that file, open at least two other list pages in the browser at desktop width and at 908px. Check row height, cell alignment and chip size.
-
-## Verify before reporting
-
-- Measure in the browser with `getBoundingClientRect` at desktop width (≥1200px) and at 908px. Record row padding, cell top positions and chip height.
-- Take a screenshot at each width. A list is not done until both are checked.
-- Card-mode CSS only applies at ≤1164px. Keep device emulation on (`Emulation.setDeviceMetricsOverride`, for example 1100 and 480) while you measure, and clear it when done. Measuring at the desktop width proves nothing about card rules.
-- At 1100px and 480px compare row heights with desktop for every row kind, and check that header bottom equals body top, that the table edge equals the header and row edge, and that the last row touches the table bottom. Do not report until the numbers match.
-- Open the table with the longest text and check the name is not cut to a letter while the right side is empty.
+- `src/theme/data-table.scss` barrels every `app-data-table` partial. Column width tokens (`.col-*`) live in `_columns.scss`. Any other change is global.
