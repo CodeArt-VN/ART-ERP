@@ -1,0 +1,163 @@
+---
+description: ART-ERP-BE architecture, conventions, and XML doc comment requirements.
+globs: ART-ERP-BE/**
+alwaysApply: false
+---
+
+# ART-ERP-BE Architecture & Conventions
+
+## Environment
+- **Runtime:** .NET 11 (`net11.0`), Nullable + ImplicitUsings enabled.
+- **Database:** SQL Server only (primary + read replica).
+
+## Architecture
+```
+ART-ERP-BE/
+├── src/Services/          # Microservices (one per bounded context)
+│   ├── CA.Gateway/        # Reverse-proxy, rate-limiting, OpenAPI catalog loader
+│   ├── CA.Identity/       # Auth, JWT, user mgmt
+│   ├── CA.TenantManagement/ # Tenant provisioning & seeding
+│   ├── CA.CRM/, CA.MasterData/, CA.PM/ # Bounded contexts — Vertical Slice pattern
+├── src/Shared/
+│   ├── CA.DAL/            # Dapper DAL (NO EF Core) + read-through query cache
+│   └── CA.Monitor/        # Serilog, OpenTelemetry, health checks, OpenAPI transformers
+├── artifacts/openapi/     # Build output: per-service OpenAPI JSON
+└── scripts/               # macOS build/run/export scripts
+```
+
+## Vertical Slice Pattern (MANDATORY)
+**One project per service. No domain/application/infra separation.**
+
+```
+CA.PM/Features/<Domain>/<Action>.cs  → single file: Request record + Validate() + Map() + Handle()
+```
+
+Each file contains:
+1. `record <Action>Request(...)` — immutable input DTO (nullable fields allowed for optional params).
+2. `static string? Validate(request)` — returns error msg or null.
+3. `static void Map(IEndpointRouteBuilder app)` — registers Minimal API endpoints via `app.MapGet/Post/Put/Delete(...)`.
+4. `static async Task<IResult> Handle(...)` — validate → SQL via `IDataAccess` → return result.
+
+**All endpoints must be in `Features/`. Controllers folder is NOT used.**
+
+## Data Access — CA.DAL (MANDATORY)
+- ❌ **EF Core / DbContext / DbSet / migrations = FORBIDDEN.**
+- ✅ All SQL via `IDataAccess` (Dapper):
+
+```csharp
+// Basic queries
+var row   = await db.QueryFirstOrDefaultAsync<Project>("SELECT ...", new { Id });
+var rows  = await db.QueryAsync<Dto>("SELECT ... ORDER BY ...", new {});
+var id    = await db.ExecuteScalarAsync<int>("INSERT INTO ... OUTPUT INSERTED.Id VALUES (@p)", new { p });
+var count = await db.ExecuteAsync("UPDATE/DELETE ...", new {});
+
+// Bulk (batch import)
+await db.BulkInsertAsync("tbl", items, 5000);
+await db.BulkUpdateAsync("tbl", items, ["Id"], ["Status"]);
+await db.BulkMergeAsync("tbl", items, ["Id"], ["Status"]);
+await db.BulkDeleteAsync("tbl", "Id", ids);
+
+// Transaction (auto-commit on Dispose)
+await using var tx = await db.BeginTransactionAsync(cancellationToken);
+try { /* ... */ } catch { tx.Rollback(); throw; }
+
+// Read-through cache (tenant-scoped, prevents thundering herd)
+var items = await db.QueryCachedAsync<Dto>(
+    "item:active",
+    "SELECT Id, Code FROM md.Item WHERE IsActive = 1 ORDER BY Code",
+    new { },
+    ttl: TimeSpan.FromMinutes(5),
+    role: DbRole.ReadOnly,  // route to read replica
+    cancellationToken);
+
+var config = await db.QueryFirstOrDefaultCachedAsync<ConfigDto>(
+    "config:tenant", sql, param, ttl: TimeSpan.FromMinutes(10), role: DbRole.Primary);
+
+// Invalidate cache
+db.InvalidateCache("item:active");
+db.InvalidateCachePrefix("item:");
+
+// Custom timeout (seconds)
+var rows = await db.QueryAsync<Dto>("SELECT ...", new {}, commandTimeout: 30);
+```
+
+### DAL Methods Signature Reference
+All methods accept optional `cancellationToken`, `commandTimeout` (seconds), and `role` (`DbRole.Primary` or `DbRole.ReadOnly`).
+
+| Method | Purpose |
+|--------|---------|
+| `QueryAsync<T>` | Multi-row query |
+| `QueryFirstOrDefaultAsync<T>` | Single row or default |
+| `QueryCachedAsync<T>` | Read-through cached multi-row (tenant-scoped) |
+| `QueryFirstOrDefaultCachedAsync<T>` | Read-through cached single row |
+| `ExecuteAsync` | Non-query (INSERT/UPDATE/DELETE) — returns affected rows |
+| `ExecuteScalarAsync<T>` | Scalar result (defaults to Primary) |
+| `BeginTransactionAsync` | Transaction scope with auto-commit on Dispose |
+| `BulkInsertAsync<T>` | SqlBulkCopy streaming insert |
+| `BulkUpdateAsync<T>` | Temp table + UPDATE ... FROM |
+| `BulkMergeAsync<T>` | Temp table + MERGE (upsert) |
+| `BulkDeleteAsync<TKey>` | Temp table + DELETE ... FROM |
+| `InvalidateCache(key)` | Remove single cached entry (tenant-scoped) |
+| `InvalidateCachePrefix(prefix)` | Remove all entries matching prefix |
+
+### DAL Rules
+- **No JOIN** outside bounded context — snapshot FKs as plain columns (`PartnerId`, `PartnerName`).
+- Cross-service data: use **Contracts/** + outbox (same transaction) or internal API/gRPC.
+- Every SQL must include `TenantId` filter (enforced by middleware).
+- Use `DbRole.ReadOnly` for heavy read queries to route to read replica.
+- Cache keys are tenant-scoped internally — just use logical names like `"item:active"`.
+- Treat cached rows as **immutable** — cache bypasses inside a transaction.
+
+## Multi-Tenancy
+- Every request needs `X-Tenant-Id` header. Missing → 401, mismatched claim → 403.
+- `CA.DAL` resolves per-tenant connections via `SqlTenantConnectionResolver`.
+
+## API Conventions
+- **Minimal API** — register in `Features/<Domain>/<Action>.cs` via `Map()`.
+- **Auto-discovery:** Program.cs scans all types in `CA.PM.Features` with static `Map(IEndpointRouteBuilder)` and calls it automatically. No manual registration needed — just create the file in `Features/`.
+- Health: `/health/live`, `/health/ready` (anonymous).
+- JWT Bearer auth (`Microsoft.AspNetCore.Authentication.JwtBearer`).
+- CORS via `Cors:AllowedOrigins` in appsettings.
+
+## Shared (CA.Monitor)
+- Serilog structured logging + tenant enrichment.
+- OpenTelemetry distributed tracing (auto-instruments DAL calls).
+- OpenAPI XML doc transformer + service metadata injector.
+- Every service: `builder.AddCaMonitor("<Name>")` in Program.cs.
+
+## Build & Deploy
+- macOS: `ART-ERP-BE/scripts/build-be.sh` / `run-be.sh`.
+- Docker: Dockerfile + docker-compose at repo root.
+- OpenAPI export: `scripts/export-openapi.sh`.
+
+## XML Doc Comments (MANDATORY)
+`GenerateDocumentationFile=true` in `Directory.Build.props`. Every `public` member needs docs.
+
+### Endpoint Handler
+```csharp
+/// <summary>Creates a new project.</summary>
+/// <param name="request">Project data.</param>
+/// <response code="201">Created.</response>
+/// <response code="400">Invalid input.</response>
+/// <response code="401">Unauthorized.</response>
+/// <response code="403">Tenant mismatch.</response>
+/// <response code="500">Server error.</response>
+private static async Task<IResult> Handle(CreateProjectRequest request, IDataAccess db, HttpContext http, CancellationToken ct) { ... }
+```
+
+### Public Method / Class
+```csharp
+/// <summary>Validates request. Returns null when valid.</summary>
+/// <param name="request">Request to validate.</param>
+/// <returns>Error message or null.</returns>
+public static string? Validate(CreateProjectRequest request) { ... }
+```
+
+**No `public` member without `<summary>`. All params, returns, responses mandatory.**
+
+## Forbidden
+- ❌ EF Core / DbContext / migrations / `IRepository<T>`
+- ❌ Cross-context JOINs (use snapshots or outbox)
+- ❌ Hardcoded VM IPs / non-tenant-aware connection strings
+- ❌ Controllers folder — use Vertical Slice pattern only
+- ❌ `Console.WriteLine` — use Serilog `ILogger<T>`
