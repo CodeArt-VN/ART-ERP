@@ -1,0 +1,46 @@
+---
+description: ART-ERP-BE requires full XML doc comments for all public methods and API endpoints.
+globs: ART-ERP-BE/**
+alwaysApply: false
+---
+
+# ART-ERP-BE API & Function Meta
+
+When working in `ART-ERP-BE`, all public methods and API endpoints must have complete XML doc comments.
+
+## Rules
+
+### API Endpoints (Controllers)
+- Every controller action method must include:
+  - `/// <summary>` — brief description of purpose
+  - `/// <remarks>` — additional notes (if any)
+  - `/// <param name="...">` — describe each parameter
+  - `/// <response code="200">` — success response description
+  - `/// <response code="400">` — validation / invalid input error
+  - `/// <response code="500">` — server error
+
+### Public Methods / Classes
+- Every `public` method, property, class must have:
+  - `/// <summary>` — describe the function
+  - `/// <param name="...">` — for each parameter
+  - `/// <returns>` — describe return value (if any)
+
+### Requirements
+- No `public` member without a doc comment.
+- Even short, self-explanatory methods must have at least `<summary>`.
+
+## Example
+
+```csharp
+/// <summary>
+/// Creates a new project in the system.
+/// </summary>
+/// <param name="request">The project data to create.</param>
+/// <response code="201">Project created successfully.</response>
+/// <response code="400">Invalid input data.</response>
+[HttpPost]
+public async Task<IActionResult> Create([FromBody] CreateProject request)
+{
+    // ...
+}
+```
