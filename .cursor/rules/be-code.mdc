@@ -11,129 +11,178 @@ alwaysApply: false
 - **Database:** SQL Server only (primary + read replica).
 
 ## Architecture
+**One project per service.** Applies to all of `src/Services/*` (excluding `src/Shared`).
+
 ```
 ART-ERP-BE/
-├── src/Services/          # Microservices (one per bounded context)
-│   ├── CA.Gateway/        # Reverse-proxy, rate-limiting, OpenAPI catalog loader
-│   ├── CA.Identity/       # Auth, JWT, user mgmt
-│   ├── CA.TenantManagement/ # Tenant provisioning & seeding
-│   ├── CA.CRM/, CA.MasterData/, CA.PM/ # Bounded contexts — Vertical Slice pattern
+├── src/Services/<Service>/   # One microservice per bounded context: CA.Gateway, CA.Identity, CA.TenantManagement, CA.CRM, CA.MasterData, CA.PM...
+│   ├── Middleware/           # Service-specific middleware (if any)
+│   ├── Contracts/            # Integration events
+│   ├── Infrastructure/       # UseDb.cs (CA.DAL wrapper) and SqlHelpers.cs
+│   ├── scripts/sql/          # SQL scripts for creating tables
+│   └── Features/             # Standard CRUD + Vertical Slice for custom actions
 ├── src/Shared/
-│   ├── CA.DAL/            # Dapper DAL (NO EF Core) + read-through query cache
-│   └── CA.Monitor/        # Serilog, OpenTelemetry, health checks, OpenAPI transformers
-├── artifacts/openapi/     # Build output: per-service OpenAPI JSON
-└── scripts/               # macOS build/run/export scripts
+│   ├── CA.Auth/              # Shared auth — AddCaAuth(...)
+│   ├── CA.DAL/               # Dapper DAL (NO EF Core) + read-through query cache
+│   └── CA.Monitor/           # Serilog, OpenTelemetry, health checks, OpenAPI transformers
+├── tools/CA.DtoGen/          # Generates CRUD domains (DTO + BS skeleton) from SQL Server
+├── tests/CA.DAL.Tests/       # DAL unit tests
+├── artifacts/openapi/        # Build output: per-service OpenAPI JSON
+└── scripts/                  # macOS build/run/export scripts
 ```
 
-## Vertical Slice Pattern (MANDATORY)
-**One project per service. No domain/application/infra separation.**
+## `Features/<Domain>/` Structure (STRICT)
 
 ```
-CA.PM/Features/<Domain>/<Action>.cs  → single file: Request record + Validate() + Map() + Handle()
+Features/<Domain>/
+├── BS/                         # All DTOs and business logic live here
+│   ├── DTO_<Domain>.generated.cs # Generated table DTO. Do not hand-edit.
+│   ├── DTO_<Domain>.cs         # Extra fields (partial class) and all other DTOs (record/class)
+│   ├── BS_<Domain>.cs          # public static partial class: static CrudHooks<<Domain>Dto> Hooks, shared Validate(...)
+│   └── BS_<Domain>_<Action>.cs # Handle() of one custom action
+└── <Domain>_<Action>.cs        # One file per custom action: Map() + thin delegation to BS/BS_<Domain>_<Action>.cs
 ```
 
-Each file contains:
-1. `record <Action>Request(...)` — immutable input DTO (nullable fields allowed for optional params).
-2. `static string? Validate(request)` — returns error msg or null.
-3. `static void Map(IEndpointRouteBuilder app)` — registers Minimal API endpoints via `app.MapGet/Post/Put/Delete(...)`.
-4. `static async Task<IResult> Handle(...)` — validate → SQL via `IDataAccess` → return result.
+- Namespace is `<Service>.Features.<Domain>`.
+- No CRUD endpoint file. Program.cs calls `app.MapCrudFeatures(assembly, "<Service>.Features", "/api/v1/<Module>")`, which maps `/api/v1/<Module>/<Domain>` from the `[Table]` class `<Domain>Dto` and `BS_<Domain>.Hooks`. Both are required for a CRUD domain.
+- `<Domain>_<Action>.cs` must not contain DTOs, SQL or validation. Never combine DTOs, business logic, SQL and `Map()` in one file.
+- Every custom action is a pair: `<Domain>_<Action>.cs` + `BS/BS_<Domain>_<Action>.cs`, e.g. `TaskLink_AutoCalculateLink.cs` + `BS/BS_TaskLink_AutoCalculateLink.cs`.
+- `<Action>` is the real action name. No generic files such as `<Domain>_Custom.cs`, and no custom action handlers inside `BS_<Domain>.cs`.
+- `BS_<Domain>_<Action>.cs` is another part of the same `public static partial class BS_<Domain>`.
+- Dapper maps rows directly; no manual `ToDTO(...)`.
+- `Map()` is the only entry point for custom actions. Program.cs auto-discovers every static `Map(IEndpointRouteBuilder)` in `<Service>.Features`; no manual registration.
 
-**All endpoints must be in `Features/`. Controllers folder is NOT used.**
+## Standard CRUD (MANDATORY)
+Table CRUD goes through `MapCrud` in `CA.DAL`. Do not hand-write SELECT/INSERT/UPDATE/DELETE or row mapping for it.
+
+Generate domains with `CA.DtoGen` (skill `gencode-be-domain`):
+```bash
+dotnet run --project ART-ERP-BE/tools/CA.DtoGen -- --module PM              # every tbl_PM_* table
+dotnet run --project ART-ERP-BE/tools/CA.DtoGen -- --table dbo.tbl_PM_Task  # one table
+```
+`DTO_<Domain>.generated.cs` is overwritten; `BS_<Domain>.cs` is created only when missing.
+
+### Columns
+- DTO has `[Table("dbo.tbl_X")]`. Public field name = DTO property name; keep the DB column name.
+- `[Column]` renames a column; `[NotMapped]` excludes a property.
+- `[QueryField(Label, Hidden, ReadOnly, Search, CanFilter, CanSort, CanGroup, CanAggregate)]` overrides defaults.
+- `[ComputedField("t.[A] * t.[B]")]` adds a read-only computed field. Base table alias is `t`.
+- DAL manages `Id`, `CreatedBy`, `CreatedDate`, `ModifiedBy`, `ModifiedDate`, `IsDeleted`, `IsDisabled`, `TenantId`. `TenantId` and `IsDeleted` are hidden from queries.
+
+### Endpoints
+| Route | Purpose |
+|-------|---------|
+| `GET /`, `GET /Search` | List with legacy query-string filters |
+| `POST /query` | List with a `QueryRequest` body |
+| `GET /schema` | Allowed fields and operators for the UI |
+| `GET /{id}` | One row |
+| `POST /` | Create from the sent fields (201) |
+| `PUT /{id}`, `PATCH /{id}` | Partial update: both write only the sent fields (204) |
+| `DELETE /`, `PUT /Disable`, `PUT /Enable` | Batch, body `{ "Ids": [...] }` (204) |
+| `DELETE /{id}`, `PUT /Disable/{id}`, `PUT /Enable/{id}` | Single-row variants |
+| `POST /aggregate` | Aggregation, only when `AllowAggregate = true` |
+
+### CRUD Hooks
+Custom CRUD behavior lives in `BS_<Domain>.Hooks`. There are 8 hooks and 2 options.
+
+| Hook | Input | Purpose |
+|------|-------|---------|
+| `Scope` | `CrudContext` | Mandatory row filter (`CrudScope`) for the request |
+| `List` | `CrudListContext<T>` | Replaces list/search/query, e.g. `BS_Task.GetCustom` |
+| `AfterLoad` | `CrudContext`, rows | Fills extra data on returned rows |
+| `BeforeSave` | `CrudSaveContext<T>` | Sets defaults or adjusts fields before writing |
+| `Validate` | `CrudSaveContext<T>` | Returns an error message (400) or null |
+| `AfterSave` | `CrudSaveContext<T>` | Follow-up writes; `Item.Id` is available |
+| `BeforeDelete` | `CrudDeleteContext` | Checks or blocks a delete |
+| `AfterDelete` | `CrudDeleteContext` | Follow-up writes after a delete |
+
+Options: `AllowAggregate` enables `POST /aggregate`; `AllowIncludeDeleted` lets clients query `IsDeleted`.
+
+Lifecycle (`[ ]` = one transaction, rolled back on any exception):
+```
+List       parse query → Scope → List (or default list) → AfterLoad → 200
+Get        Scope → load row → AfterLoad → 200
+Create     read body → Scope → [ BeforeSave → DataAnnotations → Validate → INSERT → AfterSave → reload row ] → AfterLoad → 201
+Update     Scope → [ load row → apply body → BeforeSave → DataAnnotations → Validate → UPDATE → scope check → AfterSave ] → change log → 204
+Delete     Scope → [ BeforeDelete → DELETE → AfterDelete ] → 204
+Disable    Scope → UPDATE IsDisabled → 204
+Aggregate  parse query → Scope → aggregate → 200
+Schema     no hooks → 200
+```
+
+- `CrudContext` has `Db`, `Http`, `User`, `Query` (all query-string keys) and `CancellationToken`.
+- `CrudSaveContext<T>` has `Context`, `Item`, `Changes` and `IsCreate`. `Changes.Has(field)` tells whether a field will be written.
+- `PUT` behaves like `PATCH`: the FE sends only modified fields. Never treat a missing field as cleared.
+- `Original` is the row before an update (null on create). Compare `Original.X` with `Item.X` to check transitions.
+- `Diff()` lists the fields whose value really changed (`Field`, `Old`, `New`). DAL logs them with the user after commit (`CA.DAL.ChangeLog`, off with `Dal:LogChanges=false`).
+- `Body` is the raw request JSON. Use `ReadBody<TValue>("Name")` for extra fields that are not columns, e.g. child rows.
+- `BeforeSave` writes only fields whose value changed. Call `Changes.Mark(field)` to force a write.
+- `AfterLoad` runs only when there are rows. `AfterDelete` runs only when at least one row was deleted.
+- Inside `List`, query through `CrudListContext<T>.ListAsync` / `SelectAsync` so `Scope` is kept.
+- Throw `CrudException(message, statusCode)` to reject a request from any hook.
+- Direct `IDataAccess` CRUD calls (`InsertAsync`, `PatchAsync`, ...) do not run hooks.
+
+### Query format
+```json
+{
+  "Keyword": "abc",
+  "TimeFrame": { "Dimension": "StartDate", "From": { "Type": "Absolute", "Value": "2026-12-01" }, "To": { "Type": "Absolute", "Value": "2026-12-31" } },
+  "Transform": { "Filter": { "Dimension": "logical", "Operator": "AND", "Logicals": [
+    { "Dimension": "Status", "Operator": "IN", "Value": ["Open", "Done"] } ] } },
+  "OrderBy": [{ "Property": "StartDate", "Method": "desc" }],
+  "Skip": 0, "Take": 200
+}
+```
+- Operators: `=`, `<>`, `IN`, `NOT IN`, `is null`, `is not null`, `contains`, `starts with`, `ends with`, `>`, `>=`, `<`, `<=`, `between`; groups `AND`, `OR`.
+- Aggregation adds `CompareBy`, `MeasureBy` (`count`, `count distinct`, `sum`, `avg`, `min`, `max`) and `Interval`.
+- Unknown fields, unsupported operators and invalid values return 400.
+- Row-level access belongs in `CrudHooks.Scope`. Limits live in `DalOptions`.
 
 ## Data Access — CA.DAL (MANDATORY)
-- ❌ **EF Core / DbContext / DbSet / migrations = FORBIDDEN.**
-- ✅ All SQL via `IDataAccess` (Dapper):
-
-```csharp
-// Basic queries
-var row   = await db.QueryFirstOrDefaultAsync<Project>("SELECT ...", new { Id });
-var rows  = await db.QueryAsync<Dto>("SELECT ... ORDER BY ...", new {});
-var id    = await db.ExecuteScalarAsync<int>("INSERT INTO ... OUTPUT INSERTED.Id VALUES (@p)", new { p });
-var count = await db.ExecuteAsync("UPDATE/DELETE ...", new {});
-
-// Bulk (batch import)
-await db.BulkInsertAsync("tbl", items, 5000);
-await db.BulkUpdateAsync("tbl", items, ["Id"], ["Status"]);
-await db.BulkMergeAsync("tbl", items, ["Id"], ["Status"]);
-await db.BulkDeleteAsync("tbl", "Id", ids);
-
-// Transaction (auto-commit on Dispose)
-await using var tx = await db.BeginTransactionAsync(cancellationToken);
-try { /* ... */ } catch { tx.Rollback(); throw; }
-
-// Read-through cache (tenant-scoped, prevents thundering herd)
-var items = await db.QueryCachedAsync<Dto>(
-    "item:active",
-    "SELECT Id, Code FROM md.Item WHERE IsActive = 1 ORDER BY Code",
-    new { },
-    ttl: TimeSpan.FromMinutes(5),
-    role: DbRole.ReadOnly,  // route to read replica
-    cancellationToken);
-
-var config = await db.QueryFirstOrDefaultCachedAsync<ConfigDto>(
-    "config:tenant", sql, param, ttl: TimeSpan.FromMinutes(10), role: DbRole.Primary);
-
-// Invalidate cache
-db.InvalidateCache("item:active");
-db.InvalidateCachePrefix("item:");
-
-// Custom timeout (seconds)
-var rows = await db.QueryAsync<Dto>("SELECT ...", new {}, commandTimeout: 30);
-```
-
-### DAL Methods Signature Reference
-All methods accept optional `cancellationToken`, `commandTimeout` (seconds), and `role` (`DbRole.Primary` or `DbRole.ReadOnly`).
+All SQL goes through `IDataAccess` (Dapper). Methods accept optional `cancellationToken`, `commandTimeout` (seconds) and `role` (`DbRole.Primary` or `DbRole.ReadOnly`).
 
 | Method | Purpose |
 |--------|---------|
-| `QueryAsync<T>` | Multi-row query |
-| `QueryFirstOrDefaultAsync<T>` | Single row or default |
-| `QueryCachedAsync<T>` | Read-through cached multi-row (tenant-scoped) |
-| `QueryFirstOrDefaultCachedAsync<T>` | Read-through cached single row |
-| `ExecuteAsync` | Non-query (INSERT/UPDATE/DELETE) — returns affected rows |
-| `ExecuteScalarAsync<T>` | Scalar result (defaults to Primary) |
-| `BeginTransactionAsync` | Transaction scope with auto-commit on Dispose |
-| `BulkInsertAsync<T>` | SqlBulkCopy streaming insert |
-| `BulkUpdateAsync<T>` | Temp table + UPDATE ... FROM |
-| `BulkMergeAsync<T>` | Temp table + MERGE (upsert) |
-| `BulkDeleteAsync<TKey>` | Temp table + DELETE ... FROM |
-| `InvalidateCache(key)` | Remove single cached entry (tenant-scoped) |
-| `InvalidateCachePrefix(prefix)` | Remove all entries matching prefix |
+| `QueryAsync<T>(sql, param)` | Multi-row query |
+| `QueryFirstOrDefaultAsync<T>(sql, param)` | Single row or default |
+| `ExecuteAsync(sql, param)` | INSERT/UPDATE/DELETE, returns affected rows |
+| `ExecuteScalarAsync<T>(sql, param)` | Scalar result, e.g. `OUTPUT INSERTED.Id` (defaults to Primary) |
+| `QueryCachedAsync<T>(key, sql, param, ttl, role)` | Read-through cached multi-row, prevents thundering herd |
+| `QueryFirstOrDefaultCachedAsync<T>(key, sql, param, ttl, role)` | Read-through cached single row |
+| `InvalidateCache(key)` / `InvalidateCachePrefix(prefix)` | Remove one cached entry / all matching a prefix |
+| `BeginTransactionAsync(ct)` | Transaction scope with auto-commit on Dispose |
+| `BulkInsertAsync("tbl", items, 5000)` | SqlBulkCopy streaming insert |
+| `BulkUpdateAsync("tbl", items, ["Id"], ["Status"])` | Temp table + UPDATE ... FROM |
+| `BulkMergeAsync("tbl", items, ["Id"], ["Status"])` | Temp table + MERGE (upsert) |
+| `BulkDeleteAsync("tbl", "Id", ids)` | Temp table + DELETE ... FROM |
 
-### DAL Rules
-- **No JOIN** outside bounded context — snapshot FKs as plain columns (`PartnerId`, `PartnerName`).
-- Cross-service data: use **Contracts/** + outbox (same transaction) or internal API/gRPC.
-- Every SQL must include `TenantId` filter (enforced by middleware).
-- Use `DbRole.ReadOnly` for heavy read queries to route to read replica.
-- Cache keys are tenant-scoped internally — just use logical names like `"item:active"`.
-- Treat cached rows as **immutable** — cache bypasses inside a transaction.
+```csharp
+await using var tx = await db.BeginTransactionAsync(cancellationToken);
+try { /* ... */ } catch { tx.Rollback(); throw; }
+```
 
-## Multi-Tenancy
-- Every request needs `X-Tenant-Id` header. Missing → 401, mismatched claim → 403.
-- `CA.DAL` resolves per-tenant connections via `SqlTenantConnectionResolver`.
+- **No JOIN** outside the bounded context. Snapshot FKs as plain columns (`PartnerId`, `PartnerName`).
+- Cross-service data: `Contracts/` + outbox (same transaction) or internal API/gRPC.
+- Every SQL must include a `TenantId` filter (enforced by middleware).
+- Use `DbRole.ReadOnly` for heavy reads to route to the read replica.
+- Cache keys are tenant-scoped internally; use logical names like `"item:active"`. Treat cached rows as **immutable**. Cache is bypassed inside a transaction.
 
-## API Conventions
-- **Minimal API** — register in `Features/<Domain>/<Action>.cs` via `Map()`.
-- **Auto-discovery:** Program.cs scans all types in `CA.PM.Features` with static `Map(IEndpointRouteBuilder)` and calls it automatically. No manual registration needed — just create the file in `Features/`.
-- Health: `/health/live`, `/health/ready` (anonymous).
-- JWT Bearer auth (`Microsoft.AspNetCore.Authentication.JwtBearer`).
-- CORS via `Cors:AllowedOrigins` in appsettings.
+## Multi-Tenancy & API
+- Every request needs `X-Tenant-Id`: missing → 401, mismatched claim → 403. `SqlTenantConnectionResolver` resolves per-tenant connections.
+- Minimal API with JWT Bearer auth (`Microsoft.AspNetCore.Authentication.JwtBearer`).
+- Health: `/health/live`, `/health/ready` (anonymous). CORS via `Cors:AllowedOrigins` in appsettings.
 
 ## Shared (CA.Monitor)
-- Serilog structured logging + tenant enrichment.
-- OpenTelemetry distributed tracing (auto-instruments DAL calls).
-- OpenAPI XML doc transformer + service metadata injector.
-- Every service: `builder.AddCaMonitor("<Name>")` in Program.cs.
+- Every service calls `builder.AddCaMonitor("<Name>")` in Program.cs.
+- Serilog structured logging + tenant enrichment, OpenTelemetry tracing (auto-instruments DAL calls), OpenAPI XML doc transformer + service metadata injector.
 
 ## Build & Deploy
-- macOS: `ART-ERP-BE/scripts/build-be.sh` / `run-be.sh`.
+- macOS: `ART-ERP-BE/scripts/build-be.sh` / `run-be.sh`. OpenAPI export: `scripts/export-openapi.sh`.
 - Docker: Dockerfile + docker-compose at repo root.
-- OpenAPI export: `scripts/export-openapi.sh`.
 
 ## XML Doc Comments (MANDATORY)
-`GenerateDocumentationFile=true` in `Directory.Build.props`. Every `public` member needs docs.
+`GenerateDocumentationFile=true` in `Directory.Build.props`. Every class, record and method needs `<summary>`; all params, returns and responses are mandatory.
 
-### Endpoint Handler
 ```csharp
 /// <summary>Creates a new project.</summary>
 /// <param name="request">Project data.</param>
@@ -143,21 +192,16 @@ All methods accept optional `cancellationToken`, `commandTimeout` (seconds), and
 /// <response code="403">Tenant mismatch.</response>
 /// <response code="500">Server error.</response>
 private static async Task<IResult> Handle(CreateProjectRequest request, IDataAccess db, HttpContext http, CancellationToken ct) { ... }
-```
 
-### Public Method / Class
-```csharp
 /// <summary>Validates request. Returns null when valid.</summary>
 /// <param name="request">Request to validate.</param>
 /// <returns>Error message or null.</returns>
 public static string? Validate(CreateProjectRequest request) { ... }
 ```
 
-**No `public` member without `<summary>`. All params, returns, responses mandatory.**
-
 ## Forbidden
-- ❌ EF Core / DbContext / migrations / `IRepository<T>`
-- ❌ Cross-context JOINs (use snapshots or outbox)
-- ❌ Hardcoded VM IPs / non-tenant-aware connection strings
-- ❌ Controllers folder — use Vertical Slice pattern only
-- ❌ `Console.WriteLine` — use Serilog `ILogger<T>`
+- EF Core / DbContext / DbSet / migrations / `IRepository<T>`
+- Cross-context JOINs (use snapshots or outbox)
+- Hardcoded VM IPs / non-tenant-aware connection strings
+- Controllers folder — use Vertical Slice pattern only
+- `Console.WriteLine` — use Serilog `ILogger<T>`
