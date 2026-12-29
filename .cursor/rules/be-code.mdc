@@ -167,6 +167,26 @@ try { /* ... */ } catch { tx.Rollback(); throw; }
 - Use `DbRole.ReadOnly` for heavy reads to route to the read replica.
 - Cache keys are tenant-scoped internally; use logical names like `"item:active"`. Treat cached rows as **immutable**. Cache is bypassed inside a transaction.
 
+## Database Architecture
+
+ART-ERP-BE uses **2 types of databases**:
+
+1. **Catalog Database** — stores all tenant information, including the mapping of each tenant to its corresponding business database.
+2. **Business Database** — each tenant has its own isolated database for operational data.
+
+### Request Flow
+```
+Client → Gateway (receives TenantId from header/token)
+       → Gateway queries Catalog Database to determine which DB the tenant uses
+       → Forwards request to the corresponding Business Service
+       → Business Service (CRM, PM, MasterData...) uses DAL to query the tenant's database
+```
+
+### Service Database Access
+- **Gateway** and **TenantManagement**: access the **Catalog Database** directly.
+- **Other Business Services** (CRM, PM, MasterData, Identity...): use DAL (`IDataAccess`) to access the **tenant's business database**.
+- `SqlTenantConnectionResolver` (in CA.DAL) automatically resolves the tenant's connection string based on `X-Tenant-Id`.
+
 ## Multi-Tenancy & API
 - Every request needs `X-Tenant-Id`: missing → 401, mismatched claim → 403. `SqlTenantConnectionResolver` resolves per-tenant connections.
 - Minimal API with JWT Bearer auth (`Microsoft.AspNetCore.Authentication.JwtBearer`).

@@ -1,5 +1,5 @@
 ---
-name: new-be-custom-api
+name: new-dms-custom-api
 description: >-
   Customizes ART-DMS with GenCode hooks, partial BS classes, CustomDTO, or CustomAPI. Use when adding a table, endpoint, or changing list/get/save.
 paths:
