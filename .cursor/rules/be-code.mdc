@@ -67,7 +67,7 @@ dotnet run --project ART-ERP-BE/tools/CA.DtoGen -- --table dbo.tbl_PM_Task  # on
 - `[Column]` renames a column; `[NotMapped]` excludes a property.
 - `[QueryField(Label, Hidden, ReadOnly, Search, CanFilter, CanSort, CanGroup, CanAggregate)]` overrides defaults.
 - `[ComputedField("t.[A] * t.[B]")]` adds a read-only computed field. Base table alias is `t`.
-- DAL manages `Id`, `CreatedBy`, `CreatedDate`, `ModifiedBy`, `ModifiedDate`, `IsDeleted`, `IsDisabled`, `TenantId`. `TenantId` and `IsDeleted` are hidden from queries.
+- DAL manages audit/flag columns: `Id`, `CreatedBy`, `CreatedDate`, `ModifiedBy`, `ModifiedDate`, `IsDeleted`, `IsDisabled`. `IsDeleted` and `IsDisabled` are hidden from queries. **No `TenantId` column** — tenant isolation is done via the per-tenant database (see Database Architecture).
 
 ### Endpoints
 | Route | Purpose |
@@ -163,29 +163,33 @@ try { /* ... */ } catch { tx.Rollback(); throw; }
 
 - **No JOIN** outside the bounded context. Snapshot FKs as plain columns (`PartnerId`, `PartnerName`).
 - Cross-service data: `Contracts/` + outbox (same transaction) or internal API/gRPC.
-- Every SQL must include a `TenantId` filter (enforced by middleware).
+- **No `TenantId` filter in business SQL.** Tenant isolation is at the database level (one DB per tenant); the connection string resolved from `X-Tenant-Id` is the only tenant gate. Only Catalog DB tables (`tbl_Master_Tenant`, ...) may reference `TenantId`.
 - Use `DbRole.ReadOnly` for heavy reads to route to the read replica.
 - Cache keys are tenant-scoped internally; use logical names like `"item:active"`. Treat cached rows as **immutable**. Cache is bypassed inside a transaction.
 
 ## Database Architecture
-
 ART-ERP-BE uses **2 types of databases**:
 
-1. **Catalog Database** — stores all tenant information, including the mapping of each tenant to its corresponding business database.
-2. **Business Database** — each tenant has its own isolated database for operational data.
+1. **Catalog Database** — stores tenant registry and the mapping `TenantId → connection string` for each business DB. This is the **only** database that may carry a `TenantId` column (e.g. in `tbl_Master_Tenant`).
+2. **Business Database** — **one database per tenant** (database-per-tenant). Tenant isolation is enforced by the connection string resolved from `X-Tenant-Id`; therefore **no business table has a `TenantId` column**.
+
+### Multi-Tenancy Model (STRICT)
+- Isolation boundary = the **database** (one physical DB per tenant), not a row discriminator.
+- A row in a business DB belongs to exactly one tenant by virtue of living in that tenant's DB.
+- `X-Tenant-Id` is used only to **resolve the connection string**, never to filter rows.
 
 ### Request Flow
 ```
 Client → Gateway (receives TenantId from header/token)
-       → Gateway queries Catalog Database to determine which DB the tenant uses
+       → Gateway queries Catalog Database (tbl_Master_Tenant) to get the connection string
        → Forwards request to the corresponding Business Service
-       → Business Service (CRM, PM, MasterData...) uses DAL to query the tenant's database
+       → Business Service (CRM, PM, MasterData...) uses DAL with the resolved per-tenant connection
 ```
 
 ### Service Database Access
-- **Gateway** and **TenantManagement**: access the **Catalog Database** directly.
-- **Other Business Services** (CRM, PM, MasterData, Identity...): use DAL (`IDataAccess`) to access the **tenant's business database**.
-- `SqlTenantConnectionResolver` (in CA.DAL) automatically resolves the tenant's connection string based on `X-Tenant-Id`.
+- **Gateway** and **TenantManagement**: access the **Catalog Database** directly (the only place with tenant-scoped tables).
+- **Other Business Services** (CRM, PM, MasterData, Identity...): use DAL (`IDataAccess`) to access the **tenant's business database** via the per-tenant connection string.
+- `SqlTenantConnectionResolver` (in CA.DAL) resolves the tenant's connection string from `X-Tenant-Id` against the Catalog Database.
 
 ## Multi-Tenancy & API
 - Every request needs `X-Tenant-Id`: missing → 401, mismatched claim → 403. `SqlTenantConnectionResolver` resolves per-tenant connections.
@@ -195,6 +199,28 @@ Client → Gateway (receives TenantId from header/token)
 ## Shared (CA.Monitor)
 - Every service calls `builder.AddCaMonitor("<Name>")` in Program.cs.
 - Serilog structured logging + tenant enrichment, OpenTelemetry tracing (auto-instruments DAL calls), OpenAPI XML doc transformer + service metadata injector.
+
+## Environment Variables & Configuration
+
+### `.env` vs `appsettings.json`
+Environment variables load **after** `appsettings.json`, so they **override** configuration values.
+
+Use double underscore `__` for hierarchical keys in environment variables (ASP.NET Core convention).
+
+#### Example:
+```bash
+# appsettings.json
+{
+  "A": {
+    "a1": "value"
+  }
+}
+
+# .env (override values)
+A__a1=value
+```
+
+### [`.env`](../../ART-ERP-BE/.env) (actual file)
 
 ## Build & Deploy
 - macOS: `ART-ERP-BE/scripts/build-be.sh` / `run-be.sh`. OpenAPI export: `scripts/export-openapi.sh`.
