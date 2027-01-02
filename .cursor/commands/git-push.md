@@ -14,7 +14,7 @@ Commit and push only. Pull, rebase, merge, or force-push if user asks. Do not fi
 
 3. Scan changes for bugs **before** writing any commit message. Do not fix code.
    - **Critical (blocker):** secret leak, crash/null-ref/unhandled exception on main flow, security hole (SQLi/XSS/command injection/missing auth), serious logic error (infinite loop/wrong boundary/race condition), poor performance (N+1/DB call in loop/memory leak), missing input validation or swallowed error (`catch {}`).
-   - **Warning:** debug leftover (`console.log`, `debugger`, temp print, sensitive TODO/FIXME).
+   - **Warning:** debug leftover (`console.log`, `debugger`, temp print, sensitive TODO/FIXME). Skip logs already gated by `dogF` or `dog`.
 
    Output:
    - No findings → write `BUGBOT: PASS` to `tools/temp/git-push/bugbot-pass`, reply one line `BUGBOT: PASS`, continue.
