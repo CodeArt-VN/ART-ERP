@@ -51,6 +51,8 @@ Features/<Domain>/
 - `BS_<Domain>_<Action>.cs` is another part of the same `public static partial class BS_<Domain>`.
 - Dapper maps rows directly; no manual `ToDTO(...)`.
 - `Map()` is the only entry point for custom actions. Program.cs auto-discovers every static `Map(IEndpointRouteBuilder)` in `<Service>.Features`; no manual registration.
+- Custom `Map()` must declare the success response: `.Produces<T>()`, `.Produces<T>(201|202)`, or `.Produces(204)`. Handlers return `IResult`, so OpenAPI cannot infer the body without this metadata.
+- Response DTOs live in `Features/<Domain>/BS/DTO_<Domain>.cs`. Do not return anonymous objects from HTTP handlers. Keep the existing JSON field names.
 
 ## Standard CRUD (MANDATORY)
 Table CRUD goes through `MapCrud` in `CA.DAL`. Do not hand-write SELECT/INSERT/UPDATE/DELETE or row mapping for it.
